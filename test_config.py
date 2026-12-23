@@ -40,6 +40,14 @@ class ConfigTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode == 0, success, result.stderr)
 
+    def test_only_remote_node_agent(self):
+        self.render()
+        self.assertFalse((self.target / "agent/cube-local-proof.service").exists())
+        self.assertNotIn("--local", (self.target / "agent/agent.py").read_text())
+        full = (self.target / "sudo/install-full").read_text()
+        self.assertNotIn("cube-sudo-m", full)
+        self.assertIn("cube-full-", full)
+
     def test_invalid(self):
         self.render(False, "site: {}\n")
         self.render(False, "typo: true\n")

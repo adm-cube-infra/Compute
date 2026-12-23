@@ -1,6 +1,6 @@
 """Only two fixed messages are understood. Fetch a generation before acknowledging it."""
 
-import re, subprocess, signal, sys, time, json
+import re, subprocess, signal, sys
 from pathlib import Path
 
 
@@ -33,19 +33,6 @@ def audit():
         print("node verification failed", type(err).__name__, flush=True)
     return None
 
-
-if sys.argv[1:] == ["--local"]:
-    proof = audit()
-    if not proof:
-        sys.exit(1)
-    marker = Path("/run/cube-local-proof.json")
-    tmp = marker.with_suffix(".tmp")
-    tmp.write_text(
-        json.dumps(dict(proof=proof[0], result=proof[1], run=time.time_ns()))
-    )
-    tmp.chmod(0o600)
-    tmp.replace(marker)
-    sys.exit(0)
 
 node = Path("/etc/cube-push/node").read_text().strip()
 assert re.fullmatch("[a-z0-9]{1,16}", node)

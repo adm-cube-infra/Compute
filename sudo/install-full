@@ -1,9 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 node=$(cat /etc/cube-node)
-if [[ $node == m ]]; then
-    group=cube-sudo-m
-elif [[ $node =~ ^c[1-9][0-9]{0,2}$ ]]; then
+if [[ $node =~ ^c[1-9][0-9]{0,2}$ ]]; then
     group=cube-full-$node
 else
     echo "Invalid Cube node" >&2

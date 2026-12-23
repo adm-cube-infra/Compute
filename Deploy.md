@@ -1,69 +1,30 @@
-# Cube Compute 安装与节点接入
+# Cube Compute 计算节点接入
 
-[SSO 首装](https://github.com/adm-cube-infra/SSO/blob/main/Deploy.md) 已在 M 上生成 `/root/lab/cube-compute`，并由 [Portal](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md) 安装管理端和接入定时器。以下步骤使用 root Bash。若只下载了本仓库，先回到上述两份指南。一个站点仅需安装一次管理端。
+仅在接入计算节点时需要本仓库。请先完成 [Portal](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md) 安装与管理节点验收。管理机 SSH 与策略回执由 Portal 内置。无须在管理机再次安装 SSSD、PAM 或 sudo 组件。
 
-## 1. 在 M 启用管理节点身份
+## 1. 在管理机准备计算节点模板
 
-会修改 PAM、NSS、SSSD、sudo 和 SSH。通过本地控制台或独立维护通道操作，保留当前 root 连接。先在新会话确认应急账号能本地登录。已有 SSSD 或其他身份源时先备份并人工合并，以下首装命令针对干净的管理机。确认 `/etc/cube-policy/nodes.json`、`/root/lab/reader` 和 `/usr/local/share/ca-certificates/cube.crt` 已安装。
+使用 M 上的 root Bash。沿用站点配置，核对 LDAP、管理机 SSH 端口和回环隧道端口与 Portal 一致。`ssh.recovery_user` 对应目标计算节点已有的本地维护账号，首轮接入请先确认该账号可登录。
 
 ```bash
+set -euo pipefail
 cd /root/lab
 source ./site
-test ! -s /etc/sssd/sssd.conf
-sshd -t
-visudo -c
-systemctl start cube-roles
-set -euo pipefail
-cd /root/lab; umask 077
-test -f m-ssh-before.tar || tar cf m-ssh-before.tar -C / etc/{sssd,pam.d,ssh,nsswitch.conf,sudoers.d}
-install -d -m755 /usr/local/lib/cube-node
-install -m644 cube-compute/ssh/{connections,replica}.py cube-portal/policy/nodeproof.py /usr/local/lib/cube-node/
-install -m755 cube-compute/ssh/ssh-check /usr/local/sbin/cube-ssh
-install -m644 cube-compute/agent/agent.py /usr/local/lib/cube-agent.py
-install -m644 cube-compute/agent/cube-local-proof.service /etc/systemd/system/
-install -d -m700 pre-cache
-cp -r cube-compute pre-cache/
-echo m >/etc/cube-node
+umask 077
+git clone https://github.com/adm-cube-infra/Compute.git src/Compute
+cp src/Compute/config.example.yaml src/Compute/config.yaml
 python3 - <<'PY'
 from pathlib import Path
-import json
-Path('/etc/cube-telemetry').write_text(json.load(open('/etc/cube-policy/nodes.json'))['m'])
-Path('/etc/sssd/sssd.conf').write_text(Path('cube-compute/ssh/sssd.conf').read_text().replace('@NODE@','m')+'\nldap_default_authtok = '+Path('reader').read_text().strip()+'\n')
+import os,yaml
+f = Path("src/Compute/config.yaml")
+cfg = yaml.safe_load(f.read_text())
+cfg["site"].update(management_ip=os.environ["M"], internal_domain=os.environ["IN"],
+                   external_domain=os.environ["OUT"], host_suffix=os.environ["SUFFIX"])
+f.write_text(yaml.safe_dump(cfg,allow_unicode=True))
 PY
-nginx -t;systemctl reload nginx
-for responder in nss pam ssh;do systemctl disable --now sssd-$responder.socket || true;done
-systemctl daemon-reload
-systemctl enable --now sssd
-systemctl restart sssd
-python3 -I /usr/local/lib/cube-node/replica.py
-python3 - <<'PY'
-from pathlib import Path
-for name in ['sshd','sudo','sudo-i']:
-    p=Path('/etc/pam.d/'+name)
-    s=p.read_text()
-    if 'cube-ssh' not in s:
-        s+='\naccount required pam_exec.so quiet '+('' if name=='sshd' else 'seteuid ')+'/usr/local/sbin/cube-ssh\n'
-        if name!='sshd':s+='session optional pam_exec.so quiet seteuid /usr/bin/python3 -I /usr/local/lib/cube-node/connections.py mark\n'
-        p.write_text(s)
-p=Path('/etc/pam.d/common-session')
-if 'pam_mkhomedir.so' not in p.read_text():
-    with p.open('a') as f:f.write('\nsession optional pam_mkhomedir.so\n')
-PY
-bash cube-compute/ssh/pam-password
-bash cube-compute/ssh/activate
-bash cube-compute/sudo/install-full
-install -m644 cube-compute/ssh/ssh.conf /etc/ssh/sshd_config.d/60-cube.conf
-bash cube-compute/join/local-account
-sshd -t
-visudo -c >/dev/null
-systemctl reload ssh
-systemctl restart cube-push
-systemctl start cube-local-proof.service
-getent passwd akadmin
-systemctl is-active ssh sssd cube-push
+editor src/Compute/config.yaml
+python3 src/Compute/configure.py --config "$BASE/src/Compute/config.yaml" --output "$BASE/cube-compute"
 ```
-
-另开终端以 akadmin 登录管理 IP，核对 `id`、`sudo -n id -u`。若身份查不到，先检查 LDAP 的 636 证书、reader 密码和策略回执。恢复时在本地控制台还原 `m-ssh-before.tar`，核对新增的 `60-cube.conf`、sudo 和 PAM 文件，验证 `sshd -t`、`visudo -c` 后再重新加载 SSH。
 
 ## 2. 在 M 发布安装器
 

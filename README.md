@@ -1,5 +1,7 @@
 # Cube Compute
 
+[部署指南](Deploy.md) · 仅在增加计算节点时需要此仓库。
+
 ## Cube 版本说明
 
 在 [Cube Portal](https://github.com/adm-cube-infra/Portal) 登记新节点后，管理员在目标机器上运行接入命令。节点使用本地策略副本检查权限，向门户报告生效状态和活动 SSH 会话。
@@ -53,7 +55,7 @@ python3 -m unittest test_config
 
 `ssh.recovery_user` 指定预检时必须存在的本地应急账号，默认值为 `user`。其余本地账号无需逐个登记。内网 SSH 仅为已获节点登录权的 `cube-compute` 成员使用门户公钥，其他本地账号沿用主机的公钥路径。外网仍需单独授权，本地账号由节点管理员手动加入 `cube-local-external`。
 
-完整 sudo 通过 `bash cube-compute/sudo/install-full` 按本机 `/etc/cube-node` 安装。计算节点限定到对应的 `cube-full-cN` 组，管理节点限定到 `cube-sudo-m`。完整授权保留系统 `sudo` 组成员身份。仅属于本地 `sudo` 组的账号继续遵循原有密码规则。
+完整 sudo 通过 `bash cube-compute/sudo/install-full` 按本机 `/etc/cube-node` 安装。计算节点限定到对应的 `cube-full-cN` 组。管理节点由 Portal 安装并限定到 `cube-sudo-m`。完整授权保留系统 `sudo` 组成员身份。仅属于本地 `sudo` 组的账号继续遵循原有密码规则。
 
 计算节点使用同一套安装流程。门户签发一次性令牌，安装器在认领时附带本机的 Ed25519 主机公钥。安装前确认本地应急用户可登录、系统时间已同步且 SSH 主机密钥已生成。SSSD 直接启动 NSS、PAM 和 SSH 响应器，接入时关闭这三个重复的 socket 激活单元。
 
