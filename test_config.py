@@ -80,6 +80,24 @@ class ConfigTest(unittest.TestCase):
         )
         self.assertNotIn("-ge 3", (join / "external").read_text())
 
+    def test_local_access(self):
+        self.data["ssh"]["recovery_user"] = "host.admin"
+        self.render()
+
+        def text(name):
+            return (self.target / name).read_text()
+
+        preflight = text("join/install.py").split('sys.exit("已有登录')[0]
+        self.assertIn("/etc/sudoers.d/cube-full", preflight)
+        self.assertIn("/etc/sudoers.d/cube-compute-admins", preflight)
+        self.assertIn('recovery = "host.admin"', text("join/install.py"))
+        self.assertIn("recovery=host.admin", text("ssh/activate"))
+        self.assertTrue(text("ssh/ssh.conf").startswith("Match Group cube-compute\n"))
+        self.assertIn("AuthorizedKeysFile none", text("ssh/ssh.conf"))
+        self.assertIn("bash cube-compute/sudo/install-full", text("join/configure"))
+        self.assertNotIn("%sudo", text("sudo/full.sudoers"))
+        self.assertIn("%@FULL_GROUP@", text("sudo/full.sudoers"))
+
     def test_component(self):
         self.data["ssh"]["tunnel_port"] = 3222
         self.data["join"]["management_ssh_port"] = 222

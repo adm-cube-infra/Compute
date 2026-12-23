@@ -28,7 +28,8 @@ systemctl restart sssd
 sshd -t
 visudo -c >/dev/null
 getent passwd root |grep -q '^root:'
-getent passwd user |grep -q '^user:'
+recovery=user
+getent -s files passwd "$recovery" >/dev/null
 id akadmin
 if ! test -f config.json;then id -nG akadmin |grep -qw sudo;fi
 if systemctl is-enabled --quiet cube-agent;then systemctl restart cube-agent;fi

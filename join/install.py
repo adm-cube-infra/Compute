@@ -40,8 +40,9 @@ if (
     != b"yes"
 ):
     sys.exit("请先同步系统时间")
-if not any(x.startswith("user:") for x in Path("/etc/passwd").read_text().splitlines()):
-    sys.exit("未找到本地应急用户 user")
+recovery = "user"
+if not any(x.startswith(recovery + ":") for x in Path("/etc/passwd").read_text().splitlines()):
+    sys.exit("未找到本地应急用户 " + recovery)
 if not Path("before.tgz").exists():
     if any(
         Path(x).exists()
@@ -52,10 +53,12 @@ if not Path("before.tgz").exists():
             "/var/lib/misc/passwd.db",
             "/var/lib/misc/group.db",
             "/etc/ssh/sshd_config.d/60-cube.conf",
+            "/etc/sudoers.d/cube-compute-admins",
+            "/etc/sudoers.d/cube-full",
             "/opt/adm-accounting/current",
         )
     ):
-        sys.exit("已有登录或采集配置，请先复核")
+        sys.exit("已有登录、sudo 或采集配置，请先复核")
     run(
         "tar",
         "-czf",

@@ -1,3 +1,2 @@
-# Keep independent local recovery accounts on the distribution password policy.
-User_Alias CUBE_FULL = %sudo, !user, !root
-CUBE_FULL ALL=(ALL:ALL) NOPASSWD: NOSETENV: ALL
+# Render with install-full. Local sudo members retain the host policy.
+%@FULL_GROUP@ ALL=(ALL:ALL) NOPASSWD: NOSETENV: ALL

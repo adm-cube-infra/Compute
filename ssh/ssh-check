@@ -12,10 +12,10 @@ close_external = set()
 
 
 def check(user, keys=False, audit=False):
-    if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", user):
-        return 10
     if any(x.partition(":")[0] == user for x in open("/etc/passwd")):
         return 0  # Local logins use sshd AllowGroups and the native PAM stack.
+    if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", user):
+        return 10
     try:
         from replica import read, node
 

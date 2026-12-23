@@ -164,15 +164,10 @@ def generate(cfg):
         ssh["report_seconds"] < 20 and ssh["first_report_seconds"] < 20,
         "report interval",
     )
-    users = ssh["emergency_users"]
-    check(
-        "root" in users
-        and all(
-            isinstance(u, str) and re.fullmatch("[a-z_][a-z0-9_-]*", u) for u in users
-        ),
-        "emergency_users",
-    )
-    edit("ssh/ssh.conf", {"*,!root,!user,!local-only": "*,!" + ",!".join(users)})
+    recovery = ssh["recovery_user"]
+    check(re.fullmatch(r"[a-z_][a-z0-9_.-]{0,31}", recovery), "recovery_user")
+    edit("join/install.py", {'recovery = "user"': f'recovery = "{recovery}"'})
+    edit("ssh/activate", {"recovery=user": "recovery=" + recovery})
     edit(
         "ssh/sshd.conf",
         {

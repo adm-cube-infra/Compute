@@ -48,7 +48,7 @@ install -m644 cube-compute/ssh/ssh.conf /etc/ssh/sshd_config.d/60-cube.conf
 install -m755 cube-compute/sudo/cube-maint /usr/local/sbin/
 install -m755 cube-compute/ssh/cube-cron /usr/local/sbin/
 install -m440 cube-compute/sudo/compute.sudoers /etc/sudoers.d/cube-compute-admins
-install -m440 cube-compute/sudo/full.sudoers /etc/sudoers.d/cube-full
+bash cube-compute/sudo/install-full
 echo '@include sudo' >/etc/pam.d/cube-limited
 chmod 644 /etc/pam.d/cube-limited
 bash cube-compute/ssh/pam-password
