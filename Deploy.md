@@ -49,7 +49,7 @@ curl -fsS "https://$PORTAL/join/package.tgz" | cmp - "$dir/package.tgz"
 systemctl is-active cube-enroll.timer
 ```
 
-这是无台账依赖的接入包。采集组件可在 [Usage 部署](https://github.com/adm-cube-infra/Usage/blob/main/Deploy.md) 时另装。修改节点模板后重新生成并发布接入包，已接入节点按维护流程升级。
+这是无台账依赖的接入包。采集组件可在 [Usage 部署](https://github.com/adm-cube-infra/Usage/blob/cube-main/Deploy.md) 时另装。修改节点模板后重新生成并发布接入包，已接入节点按维护流程升级。
 
 ## 3. 逐台接入计算节点
 
