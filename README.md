@@ -9,6 +9,31 @@
 | [ssh](ssh/) | SSSD、内外网 SSH、登录检查、会话和任务管理 |
 | [sudo](sudo/) | 受限管理命令及完整 sudo 授权配置 |
 
+## 部署配置
+
+使用 Python 3.11 或更高版本和 PyYAML 6。首次配置时在当前仓库运行以下命令。
+
+```sh
+python3 -m pip install 'PyYAML>=6,<7'
+install -m 600 config.example.yaml config.yaml
+```
+
+编辑 [示例](config.example.yaml) 的本地副本 `config.yaml`，然后执行以下检查和生成命令。
+
+```sh
+python3 configure.py --check
+python3 configure.py
+python3 -m unittest test_config
+```
+
+配置必须保留示例中的字段。重复键、未知键和非法端口会导致检查失败。生成器读取当前仓库的模板，输出到全新的 `build/`。后续发布可用 `--config 文件路径 --output 新目录`。输出包含部署所需的文件，生成操作不会安装软件、改动在线服务或覆盖旧目录。请使用生成目录中的配置和代码部署。带有密钥的输出目录仅限管理员读取，禁止提交到 Git。
+
+### 计算节点部署
+
+将生成的 agent、join、ssh、sudo 四个子目录放在接入包的 `cube-compute/` 下。接入包仍由管理端提供签发信息、采集器、CA 和节点校验程序。节点 ID、SSH 主机公钥、LDAP 和采集凭据在接入时下发。不要将配置源文件、管理端密钥或其他节点的接入信息放进包内。
+
+`tunnel_port` 对应 Portal 的同名端口，监听地址固定为回环地址。端口变更同时更新会话识别规则。管理节点 SSH 端口、数据库转发目标和本机采集端口分别由 `join` 下的端口设置控制。节点接入时 GPU 开关只作用于首次安装，已有采集器配置保持不变。公网域名由 Portal 和隧道管理端使用。
+
 ## 集成环境
 
 部署前请替换示例地址、域名和节点配置，单独提供密钥、证书与环境变量。跨服务安装脚本和现场运维资料由部署环境单独管理。

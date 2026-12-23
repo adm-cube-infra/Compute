@@ -1,0 +1,10 @@
+[Unit]
+Description=Cube Usage authenticated database and snapshot stream
+After=network-online.target
+Wants=network-online.target
+[Service]
+ExecStart=/bin/bash -c 'while sleep 2; do if test -s /var/lib/adm-accounting/live/snapshot.json; then cat /var/lib/adm-accounting/live/snapshot.json; echo; fi; done | /usr/bin/ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/adm-accounting/hosts -o ExitOnForwardFailure=yes -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -i /etc/adm-accounting/stream -L 127.0.0.1:14336:127.0.0.1:PORT CUSER@192.0.2.229'
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target

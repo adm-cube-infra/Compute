@@ -1,0 +1,28 @@
+# 域名不带协议。生产环境可将 host_suffix 设为 ""。
+site:
+  management_ip: 192.0.2.229
+  internal_domain: internal.example.org
+  external_domain: external.example.org
+  host_suffix: "-test"
+ldap:
+  port: 636
+  base_dn: dc=cube,dc=test
+  reader: ldap-reader
+  min_uid: 27
+  entry_cache_seconds: 15
+  network_timeout_seconds: 3
+ssh:
+  tunnel_port: 2222
+  local_external_gid: 31200
+  tunnel_password_login: true
+  report_seconds: 7
+  first_report_seconds: 2
+  emergency_users: [root, user, local-only]
+join:
+  management_ssh_port: 22
+  usage_db_port: 14338
+  local_db_port: 14336
+  directory: /root/lab/pre-cache
+  portal_host: ""  # 留空按站点域名推导
+  enable_nvidia: false
+  enable_metax: false

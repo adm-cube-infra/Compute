@@ -1,7 +1,14 @@
 set -euo pipefail
 install -m644 cube-compute/ssh/cube-sessions.{timer,service} cube-compute/agent/cube-agent.service collector/accounting-collector.service /etc/systemd/system/
 if ! test -e /etc/adm-accounting/collector.toml; then
- sed -e 's/^discover_active_uids = false/discover_active_uids = true/' -e '/^\[providers.\(nvidia\|metax\)\]/a enabled = false' collector/collector.toml >/etc/adm-accounting/collector.toml
+ awk '
+   /^discover_active_uids = false$/ {print "discover_active_uids = true"; next}
+   /^\[/ { gpu = ($0=="[providers.nvidia]" || $0=="[providers.metax]") }
+   gpu && /^enabled[[:space:]]*=/ {next}
+   {print}
+   /^\[providers.nvidia\]$/ {print "enabled = false"} # NVIDIA
+   /^\[providers.metax\]$/ {print "enabled = false"} # METAX
+ ' collector/collector.toml >/etc/adm-accounting/collector.toml
 fi
 systemctl daemon-reload
 systemctl enable cube-agent cube-sessions.timer cube-forward accounting-collector
