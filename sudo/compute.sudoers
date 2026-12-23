@@ -1,0 +1,6 @@
+# Account authorization is also checked per host by PAM. No arbitrary arguments.
+Cmnd_Alias CUBE_LIMITED = /usr/local/sbin/cube-maint ^(packages|reboot|poweroff|(logs|follow) (kernel|ssh|collector|system)|(install|plan) [a-z0-9-]+)$, \
+    /usr/bin/nvidia-smi "", /usr/bin/nvidia-smi ^(-L|-q|-i [0-9]+( -q| -pm [01]| -pl [0-9]+| --gpu-reset)?)$, \
+    /usr/bin/mx-smi "", /usr/bin/mx-smi ^(-j|-v|--show-temperature|--show-version|--show-hbm-bandwidth|-r -i [0-9]+|--set-power-mode [01] -i [0-9]+)$
+Defaults!CUBE_LIMITED pam_service="cube-limited"
+%cube-compute-admins ALL=(root) CWD=/ NOPASSWD: NOSETENV: CUBE_LIMITED

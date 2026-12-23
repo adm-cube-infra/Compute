@@ -1,0 +1,73 @@
+#!/usr/bin/python3 -IS
+"""Small, closed set of maintenance actions for Cube compute nodes."""
+
+import os
+import sys
+
+PACKAGES = frozenset(
+    "build-essential cmake git htop iotop jq nano ninja-build python3-pip python3-venv ripgrep rsync screen tmux tree unzip vim wget zip".split()
+)
+LOGS = {
+    "kernel": ["-k"],
+    "ssh": ["-u", "ssh.service"],
+    "collector": ["-u", "accounting-collector.service"],
+    "system": ["-p", "warning"],
+}
+
+
+def command(args):
+    if args in (["reboot"], ["poweroff"]):
+        return ["/usr/sbin/" + args[0]]
+    if len(args) == 2 and args[0] in ("logs", "follow") and args[1] in LOGS:
+        return [
+            "/usr/bin/journalctl",
+            "--no-pager",
+            "--quiet",
+            "-b",
+            "-n",
+            "200",
+            *LOGS[args[1]],
+            *(["-f"] if args[0] == "follow" else []),
+        ]
+    if len(args) == 2 and args[0] in ("install", "plan") and args[1] in PACKAGES:
+        return [
+            "/usr/bin/apt-get",
+            "--no-remove",
+            "--no-upgrade",
+            "--no-install-recommends",
+            "-s" if args[0] == "plan" else "-y",
+            "install",
+            "--",
+            args[1],
+        ]
+    raise ValueError("unsupported operation or argument")
+
+
+def main(args):
+    if os.geteuid() != 0:
+        sys.exit("Use sudo cube-maint")
+    if args == ["packages"]:
+        print(" ".join(sorted(PACKAGES)))
+        return
+    try:
+        argv = command(args)
+    except ValueError as err:
+        sys.exit(str(err))
+    os.chdir("/")
+    os.umask(0o022)
+    with open(os.devnull, "rb") as null:
+        os.dup2(null.fileno(), 0)
+    os.execve(
+        argv[0],
+        argv,
+        {
+            "HOME": "/root",
+            "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+            "LANG": "C.UTF-8",
+            "DEBIAN_FRONTEND": "noninteractive",
+        },
+    )
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

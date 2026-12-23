@@ -1,0 +1,5 @@
+[Unit]
+Description=End revoked SSH sessions or elevated shells after sudo withdrawal
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flock -w 15 /run/cube-sessions.lock /usr/local/sbin/cube-ssh sessions

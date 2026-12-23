@@ -1,0 +1,8 @@
+[Unit]
+Description=Check Cube SSH session membership
+[Timer]
+OnActiveSec=2
+OnUnitActiveSec=7
+AccuracySec=1
+[Install]
+WantedBy=timers.target

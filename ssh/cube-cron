@@ -1,0 +1,57 @@
+#!/usr/bin/python3 -I
+"""Root-only, attributed cron entries. Requires unrestricted sudo."""
+import os, pwd, sys, subprocess, re, json, tempfile
+from pathlib import Path
+
+def require(ok):
+    if not ok:sys.exit("cube-cron: expected sudo cube-cron add NAME 'M H DOM MON DOW' 'COMMAND' or remove NAME")
+
+require(os.geteuid()==0)
+os.umask(0o077)
+base=Path('/var/lib/cube-cron')
+base.mkdir(mode=0o700,exist_ok=True)
+action=sys.argv[1:2]
+login=Path('/proc/self/loginuid')
+if action==['run']:
+    require(os.getenv('SUDO_UID') is None and len(sys.argv)==4)
+    uid=int(sys.argv[2])
+    name=sys.argv[3]
+else:
+    uid=int(login.read_text())
+    require(str(uid)==os.getenv('SUDO_UID') and action in (['add'],['remove']) and len(sys.argv)>=3)
+    name=sys.argv[2]
+require(1000<=uid<4294967295 and re.fullmatch('[A-Za-z0-9_-]{1,32}',name))
+holder=pwd.getpwuid(uid).pw_name
+require(not any(x.split(':')[0]==holder or x.split(':')[2]==str(uid) for x in open('/etc/passwd')))
+key=f'cube_{uid}_{name}'
+spec=base/key
+entry=Path('/etc/cron.d')/key
+if action==['remove']:
+    entry.unlink(missing_ok=True)
+    spec.unlink(missing_ok=True)
+    sys.exit()
+subprocess.run(['/usr/local/sbin/cube-ssh'],env={'PAM_SERVICE':'sudo','PAM_USER':holder},check=True)
+def publish(path,text):
+    with tempfile.NamedTemporaryFile('w',dir=path.parent,delete=False) as f:
+        f.write(text)
+    os.replace(f.name,path)
+if action==['add']:
+    require(len(sys.argv)==5)
+    schedule,cmd=sys.argv[3:]
+    fields=schedule.split()
+    require(len(fields)==5 and all(re.fullmatch(r'[0-9,*/-]{1,48}',x) for x in fields))
+    require(cmd.strip() and len(cmd)<4096)
+    # Have the installed cron parser check the schedule without installing a root crontab.
+    with tempfile.NamedTemporaryFile('w',dir=base) as f:
+        f.write(' '.join(fields)+' /bin/true\n')
+        f.flush()
+        subprocess.run(['/usr/bin/crontab','-n',f.name],check=True)
+    publish(spec,json.dumps([holder,cmd]))
+    publish(entry,' '.join(fields)+f' root /usr/local/sbin/cube-cron run {uid} {name}\n')
+else:
+    owner,cmd=json.loads(spec.read_text())
+    require(owner==holder)
+    login.write_text(str(uid))
+    require(int(login.read_text())==uid)
+    os.execve('/bin/sh',['sh','-c',cmd],{'HOME':'/root','USER':'root','PATH':'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'})
+

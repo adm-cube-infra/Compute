@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+node=$(cat /etc/cube-node)
+[[ "$node" =~ ^c[1-9][0-9]*$ && "${node:1}" -ge 3 ]]
+if ! test -e /usr/local/lib/cube-node/tunnel.py;then
+ for file in /etc/systemd/system/{cube-cloudflared,cube-external}.service /etc/ssh/cube-external.conf /etc/pam.d/cube-external;do test ! -e "$file";done
+ if ss -Hln 'sport = :2222'|grep -q .;then exit 1;fi
+fi
+if ! grep -q '^cube-local-external:' /etc/group;then
+  if getent group cube-local-external || getent group 31200;then exit 1;fi
+  groupadd -g 31200 cube-local-external
+fi
+grep -q '^cube-local-external:[^:]*:31200:' /etc/group
+install -m755 cloudflared /usr/local/lib/cube-node/cloudflared
+install -m644 cube-compute/join/tunnel.py /usr/local/lib/cube-node/
+echo '@include sshd' >/etc/pam.d/cube-external
+sed "s/@NODE@/$node/g" cube-compute/ssh/sshd.conf >/etc/ssh/cube-external.conf
+chmod 644 /etc/pam.d/cube-external /etc/ssh/cube-external.conf
+sshd -T -f /etc/ssh/cube-external.conf|grep -Fx 'listenaddress 127.0.0.1:2222'
+install -m644 cube-compute/ssh/cube-external.service /etc/systemd/system/
+cat >/etc/systemd/system/cube-cloudflared.service <<'EOF'
+[Unit]
+After=network-online.target cube-external.service
+Wants=network-online.target cube-external.service
+[Service]
+DynamicUser=yes
+LoadCredential=tunnel:/etc/cube-push/tunnel
+ExecStart=/usr/local/lib/cube-node/cloudflared --no-autoupdate tunnel run --token-file %d/tunnel
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectHome=true
+ProtectSystem=strict
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target
+EOF
+cat >/etc/systemd/system/cube-tunnel-sync.service <<'EOF'
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/cube-node/tunnel.py
+UMask=0077
+EOF
+chmod 644 /etc/systemd/system/cube-{cloudflared,tunnel-sync}.service
+systemctl daemon-reload

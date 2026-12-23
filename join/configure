@@ -1,0 +1,51 @@
+set -euo pipefail
+umask 077
+install -d -m700 /etc/cube-push /etc/adm-accounting/secrets
+install -m600 watch /etc/cube-push/key
+install -m600 stream /etc/adm-accounting/stream
+install -m600 client /etc/cube-telemetry
+install -m644 cube.crt /usr/local/share/ca-certificates/cube.crt
+update-ca-certificates >/dev/null
+install -m644 cube-compute/ssh/{connections,replica}.py nodeproof.py /usr/local/lib/cube-node/
+install -m755 cube-compute/ssh/ssh-check /usr/local/sbin/cube-ssh
+install -m644 cube-compute/agent/agent.py /usr/local/lib/cube-agent.py
+python3 - <<'PY'
+from pathlib import Path
+import json
+c=json.load(open('config.json'))
+node=c['id']
+Path('/etc/cube-node').write_text(node+'\n')
+Path('/etc/cube-push/node').write_text(c['watch']+'\n')
+for d in ('cube-push','adm-accounting'):Path('/etc/'+d+'/hosts').write_text('192.0.2.229 '+c['hostkey']+'\n')
+Path('/etc/adm-accounting/collector.env').write_text('ADM_NODE_ID='+node+'\n')
+Path('/etc/adm-accounting/secrets/collector').write_text(c['collector'])
+Path('/etc/sssd/sssd.conf').write_text(Path('cube-compute/ssh/sssd.conf').read_text().replace('@NODE@',node)+'\nldap_default_authtok = '+c['reader']+'\n')
+Path('/etc/sssd/sssd.conf').chmod(0o600)
+Path('/etc/systemd/system/cube-forward.service').write_text(Path('forward').read_text().replace('usage1@','usage'+c['watch']+'@'))
+for name in ['sshd','sudo','sudo-i']:
+    p=Path('/etc/pam.d/'+name)
+    s=p.read_text()
+    if 'cube-ssh' not in s:
+        s+='\naccount required pam_exec.so quiet '+('' if name=='sshd' else 'seteuid ')+'/usr/local/sbin/cube-ssh\n'
+        if name!='sshd':s+='session optional pam_exec.so quiet seteuid /usr/bin/python3 -I /usr/local/lib/cube-node/connections.py mark\n'
+        p.write_text(s)
+p=Path('/etc/pam.d/common-session')
+if 'pam_mkhomedir.so' not in p.read_text():
+    with p.open('a') as f:f.write('\nsession optional pam_mkhomedir.so\n')
+PY
+chmod 644 /etc/systemd/system/cube-forward.service
+systemctl enable --now sssd
+systemctl restart sssd
+python3 -I /usr/local/lib/cube-node/replica.py
+install -m644 cube-compute/ssh/ssh.conf /etc/ssh/sshd_config.d/60-cube.conf
+install -m755 cube-compute/sudo/cube-maint /usr/local/sbin/
+install -m755 cube-compute/ssh/cube-cron /usr/local/sbin/
+install -m440 cube-compute/sudo/compute.sudoers /etc/sudoers.d/cube-compute-admins
+install -m440 cube-compute/sudo/full.sudoers /etc/sudoers.d/cube-full
+echo '@include sudo' >/etc/pam.d/cube-limited
+chmod 644 /etc/pam.d/cube-limited
+bash cube-compute/ssh/pam-password
+bash cube-compute/ssh/activate
+systemctl reload ssh
+bash cube-compute/join/local-account
+bash cube-compute/join/external
