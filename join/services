@@ -1,5 +1,9 @@
 set -euo pipefail
-install -m644 cube-compute/ssh/cube-sessions.{timer,service} cube-compute/agent/cube-agent.service collector/accounting-collector.service /etc/systemd/system/
+install -m644 cube-compute/ssh/cube-sessions.{timer,service} cube-compute/agent/cube-agent.service /etc/systemd/system/
+units=(cube-agent cube-sessions.timer)
+if python3 -c 'import json,sys;sys.exit(0 if json.load(open("config.json")).get("collector") else 1)';then
+units+=(cube-forward accounting-collector)
+install -m644 collector/accounting-collector.service /etc/systemd/system/
 if ! test -e /etc/adm-accounting/collector.toml; then
  awk '
    /^discover_active_uids = false$/ {print "discover_active_uids = true"; next}
@@ -10,8 +14,9 @@ if ! test -e /etc/adm-accounting/collector.toml; then
    /^\[providers.metax\]$/ {print "enabled = false"} # METAX
  ' collector/collector.toml >/etc/adm-accounting/collector.toml
 fi
+fi
 systemctl daemon-reload
-systemctl enable cube-agent cube-sessions.timer cube-forward accounting-collector
-systemctl restart cube-agent cube-sessions.timer cube-forward accounting-collector
+systemctl enable "${units[@]}"
+systemctl restart "${units[@]}"
 sleep 5
-systemctl is-active ssh sssd cube-agent cube-sessions.timer cube-forward accounting-collector
+systemctl is-active ssh sssd "${units[@]}"

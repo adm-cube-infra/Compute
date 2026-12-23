@@ -225,9 +225,9 @@ def generate(cfg):
         {
             "write_text('" + addr + " '": "write_text('" + host + " '",
             "Path('forward').read_text().replace('usage1@','usage'+c['watch']+'@')": "Path('cube-compute/join/forward.service').read_text().replace('CUSER@','usage'+c['watch']+'@')",
-            "node+'\\n')\nPath('/etc/adm-accounting/secrets/collector')": "node+'\\nADM_DB_PORT="
+            "node+'\\n')\n    Path('/etc/adm-accounting/secrets/collector')": "node+'\\nADM_DB_PORT="
             + str(join["local_db_port"])
-            + "\\n')\nPath('/etc/adm-accounting/secrets/collector')",
+            + "\\n')\n    Path('/etc/adm-accounting/secrets/collector')",
         },
     )
     edit(

@@ -4,7 +4,9 @@ if ! test -f packages.done;then
  apt-get -o Acquire::Retries=2 install -y --no-install-recommends libnss-db python3-venv libpam-sss libnss-sss sssd-ldap sssd-tools ldap-utils ca-certificates
  touch packages.done
 fi
-install -d -m755 /opt/adm-accounting/current /var/lib/adm-accounting/live /usr/local/lib/cube-node
+install -d -m755 /usr/local/lib/cube-node
+if ! python3 -c 'import json,sys;sys.exit(0 if json.load(open("config.json")).get("collector") else 1)';then exit 0;fi
+install -d -m755 /opt/adm-accounting/current /var/lib/adm-accounting/live
 cp -r collector/adm_accounting /opt/adm-accounting/current/
 python3 -m venv /opt/adm-accounting/current/.venv
 /opt/adm-accounting/current/.venv/bin/pip install --no-index --find-links=collector/wheels -r collector/cpu.txt

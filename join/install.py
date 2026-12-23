@@ -49,16 +49,14 @@ if not Path("before.tgz").exists():
         for x in (
             "/etc/cube-node",
             "/etc/sssd/sssd.conf",
-            "/etc/adm-accounting",
             "/var/lib/misc/passwd.db",
             "/var/lib/misc/group.db",
             "/etc/ssh/sshd_config.d/60-cube.conf",
             "/etc/sudoers.d/cube-compute-admins",
             "/etc/sudoers.d/cube-full",
-            "/opt/adm-accounting/current",
         )
     ):
-        sys.exit("已有登录、sudo 或采集配置，请先复核")
+        sys.exit("已有登录或 sudo 配置，请先复核")
     run(
         "tar",
         "-czf",
@@ -120,7 +118,7 @@ try:
     run("bash", "cube-compute/join/services")
     run("bash", "cube-compute/join/links")
     post("report", step="verify")
-    print("安装完成，请在门户核对采样与回执。")
+    print("安装完成，请在门户核对策略回执。")
 except BaseException:
     if not Path("completed").exists():
         run("tar", "xzf", "before.tgz", "-C", "/")
@@ -137,8 +135,7 @@ except BaseException:
                 "--now",
                 "cube-agent",
                 "cube-sessions.timer",
-                "cube-forward",
-                "accounting-collector",
+                *(["cube-forward", "accounting-collector"] if config.get("collector") else []),
             ],
             capture_output=True,
         )

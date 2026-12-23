@@ -1,8 +1,8 @@
 set -euo pipefail
 umask 077
-install -d -m700 /etc/cube-push /etc/adm-accounting/secrets
+install -d -m700 /etc/cube-push
 install -m600 watch /etc/cube-push/key
-install -m600 stream /etc/adm-accounting/stream
+
 install -m600 client /etc/cube-telemetry
 install -m644 cube.crt /usr/local/share/ca-certificates/cube.crt
 update-ca-certificates >/dev/null
@@ -16,12 +16,18 @@ c=json.load(open('config.json'))
 node=c['id']
 Path('/etc/cube-node').write_text(node+'\n')
 Path('/etc/cube-push/node').write_text(c['watch']+'\n')
-for d in ('cube-push','adm-accounting'):Path('/etc/'+d+'/hosts').write_text('192.0.2.229 '+c['hostkey']+'\n')
-Path('/etc/adm-accounting/collector.env').write_text('ADM_NODE_ID='+node+'\n')
-Path('/etc/adm-accounting/secrets/collector').write_text(c['collector'])
+Path('/etc/cube-push/hosts').write_text('192.0.2.229 '+c['hostkey']+'\n')
+if c.get('collector'):
+    import shutil
+    Path('/etc/adm-accounting/secrets').mkdir(mode=0o700,parents=True,exist_ok=True)
+    shutil.copyfile('stream','/etc/adm-accounting/stream')
+    for d in ('cube-push','adm-accounting'):Path('/etc/'+d+'/hosts').write_text('192.0.2.229 '+c['hostkey']+'\n')
+    Path('/etc/adm-accounting/collector.env').write_text('ADM_NODE_ID='+node+'\n')
+    Path('/etc/adm-accounting/secrets/collector').write_text(c['collector'])
+    Path('/etc/systemd/system/cube-forward.service').write_text(Path('forward').read_text().replace('usage1@','usage'+c['watch']+'@'))
+    Path('/etc/systemd/system/cube-forward.service').chmod(0o644)
 Path('/etc/sssd/sssd.conf').write_text(Path('cube-compute/ssh/sssd.conf').read_text().replace('@NODE@',node)+'\nldap_default_authtok = '+c['reader']+'\n')
 Path('/etc/sssd/sssd.conf').chmod(0o600)
-Path('/etc/systemd/system/cube-forward.service').write_text(Path('forward').read_text().replace('usage1@','usage'+c['watch']+'@'))
 for name in ['sshd','sudo','sudo-i']:
     p=Path('/etc/pam.d/'+name)
     s=p.read_text()
@@ -33,7 +39,7 @@ p=Path('/etc/pam.d/common-session')
 if 'pam_mkhomedir.so' not in p.read_text():
     with p.open('a') as f:f.write('\nsession optional pam_mkhomedir.so\n')
 PY
-chmod 644 /etc/systemd/system/cube-forward.service
+
 # The [sssd] services list starts these responders. Socket activation conflicts.
 for responder in nss pam ssh; do
   unit=sssd-$responder.socket
