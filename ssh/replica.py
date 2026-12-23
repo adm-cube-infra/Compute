@@ -90,7 +90,7 @@ def render(bundle):
     )
 
 
-def synchronize():
+def synchronize(*, local=False):
     from connections import api
 
     root.mkdir(mode=0o755, exist_ok=True)
@@ -98,7 +98,7 @@ def synchronize():
     root.chmod(0o711)
     with (root / "lock").open("a") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
-        data = api("snapshot")
+        data = read() if local else api("snapshot")
         bundle = data["bundle"]
         if bundle["node"] != node:
             raise ValueError("wrong node")
@@ -155,4 +155,4 @@ def synchronize():
 
 
 if __name__ == "__main__":
-    print(synchronize())
+    print(synchronize(local=sys.argv[1:] == ["--refresh-local"]))

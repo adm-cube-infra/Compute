@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 node=$(cat /etc/cube-node)
-[[ "$node" =~ ^c[1-9][0-9]*$ && "${node:1}" -ge 3 ]]
+[[ "$node" =~ ^c[1-9][0-9]*$ ]]
 if ! test -e /usr/local/lib/cube-node/tunnel.py;then
  for file in /etc/systemd/system/{cube-cloudflared,cube-external}.service /etc/ssh/cube-external.conf /etc/pam.d/cube-external;do test ! -e "$file";done
  if ss -Hln 'sport = :2222'|grep -q .;then exit 1;fi
@@ -18,7 +18,9 @@ sed "s/@NODE@/$node/g" cube-compute/ssh/sshd.conf >/etc/ssh/cube-external.conf
 chmod 644 /etc/pam.d/cube-external /etc/ssh/cube-external.conf
 sshd -T -f /etc/ssh/cube-external.conf|grep -Fx 'listenaddress 127.0.0.1:2222'
 install -m644 cube-compute/ssh/cube-external.service /etc/systemd/system/
-cat >/etc/systemd/system/cube-cloudflared.service <<'EOF'
+unit=cube-cloudflared
+if test -e /etc/cube-push/adopted-cloudflared; then unit=cloudflared; fi
+cat >/etc/systemd/system/$unit.service <<'EOF'
 [Unit]
 After=network-online.target cube-external.service
 Wants=network-online.target cube-external.service
@@ -41,5 +43,5 @@ Type=oneshot
 ExecStart=/usr/bin/python3 -I /usr/local/lib/cube-node/tunnel.py
 UMask=0077
 EOF
-chmod 644 /etc/systemd/system/cube-{cloudflared,tunnel-sync}.service
+chmod 644 /etc/systemd/system/{$unit,cube-tunnel-sync}.service
 systemctl daemon-reload

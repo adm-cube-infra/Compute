@@ -47,3 +47,10 @@ python3 -m unittest test_config
 部署前请替换示例地址、域名和节点配置，单独提供密钥、证书与环境变量。跨服务安装脚本和现场运维资料由部署环境单独管理。
 
 相关组件包括 [Usage](https://github.com/adm-cube-infra/Usage)、[Portal](https://github.com/adm-cube-infra/Portal)、[SSO](https://github.com/adm-cube-infra/SSO)。
+
+
+## 节点接入与维护
+
+计算节点使用同一套安装流程。门户签发一次性令牌，安装器在认领时附带本机的 Ed25519 主机公钥。安装前确认本地应急用户可登录、系统时间已同步且 SSH 主机密钥已生成。SSSD 直接启动 NSS、PAM 和 SSH 响应器，接入时关闭这三个重复的 socket 激活单元。
+
+接入包根目录需要包含 Portal 生成的 `bindings/node.py`、`bindings/cube-links-recover.service` 和 `bindings/cube-links-recover.timer`。安装器只为管理节点地址和指定的身份关联命令授权公钥，并保留原有 SSH 授权。接入不会自动关联本地账号。已有节点可在门户进入维护后更新组件，复核策略回执和采样后再启用。

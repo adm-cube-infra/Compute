@@ -66,6 +66,20 @@ class ConfigTest(unittest.TestCase):
                 if p.suffix in (".yml", ".yaml"):
                     yaml.safe_load(text)
 
+    def test_onboarding(self):
+        self.render()
+        join = self.target / "join"
+        for script in ("links", "configure", "external"):
+            subprocess.run(["bash", "-n", str(join / script)], check=True)
+        self.assertIn('restrict,from="198.51.100.9"', (join / "links").read_text())
+        self.assertIn('keys["host"]', (join / "install.py").read_text())
+        setup = (join / "configure").read_text()
+        self.assertLess(
+            setup.index("systemctl disable --now"),
+            setup.index("systemctl enable --now sssd"),
+        )
+        self.assertNotIn("-ge 3", (join / "external").read_text())
+
     def test_component(self):
         self.data["ssh"]["tunnel_port"] = 3222
         self.data["join"]["management_ssh_port"] = 222

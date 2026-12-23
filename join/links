@@ -1,0 +1,26 @@
+set -euo pipefail
+umask 077
+install -m700 bindings/node.py /usr/local/sbin/cube-links-node
+install -m644 bindings/cube-links-recover.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now cube-links-recover.timer
+python3 - <<'PYTHON'
+import json, re
+from pathlib import Path
+cfg = json.loads(Path("config.json").read_text())
+key = " ".join(cfg["linkkey"].split()[:2])
+if not re.fullmatch(r"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}", key):
+    raise ValueError("invalid IAM binding key")
+auth = Path("/root/.ssh/authorized_keys")
+auth.parent.mkdir(mode=0o700, exist_ok=True)
+if auth.is_symlink():
+    raise ValueError("unexpected symlink")
+marker = 'command="/usr/local/sbin/cube-links-node"'
+lines = auth.read_text().splitlines() if auth.exists() else []
+lines = [line for line in lines if not (line.startswith("restrict,from=") and marker in line)]
+lines.append(f'restrict,from="192.0.2.229",{marker} {key}')
+tmp = auth.with_name(".cube-links.tmp")
+with tmp.open("x") as f:
+    f.write("\n".join(lines)+"\n")
+tmp.replace(auth)
+PYTHON

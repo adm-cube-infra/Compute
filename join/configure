@@ -34,6 +34,13 @@ if 'pam_mkhomedir.so' not in p.read_text():
     with p.open('a') as f:f.write('\nsession optional pam_mkhomedir.so\n')
 PY
 chmod 644 /etc/systemd/system/cube-forward.service
+# The [sssd] services list starts these responders. Socket activation conflicts.
+for responder in nss pam ssh; do
+  unit=sssd-$responder.socket
+  if systemctl is-enabled --quiet "$unit"; then
+    systemctl disable --now "$unit"
+  fi
+done
 systemctl enable --now sssd
 systemctl restart sssd
 python3 -I /usr/local/lib/cube-node/replica.py

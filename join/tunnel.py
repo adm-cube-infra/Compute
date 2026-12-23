@@ -8,6 +8,7 @@ from connections import api
 
 secret = Path("/etc/cube-push/tunnel")
 stamp = Path("/etc/cube-push/tunnel.sha")
+unit = "cloudflared" if Path("/etc/cube-push/adopted-cloudflared").exists() else "cube-cloudflared"
 
 
 def run(*args):
@@ -22,10 +23,10 @@ if token:
     tmp.chmod(0o600)
     tmp.replace(secret)
     run("systemctl", "restart", "cube-external")
-    run("systemctl", "restart", "cube-cloudflared")
-    run("systemctl", "enable", "cube-external", "cube-cloudflared")
+    run("systemctl", "restart", unit)
+    run("systemctl", "enable", "cube-external", unit)
     stamp.write_text(hashlib.sha256(token.encode()).hexdigest())
 else:
-    run("systemctl", "disable", "--now", "cube-cloudflared", "cube-external")
+    run("systemctl", "disable", "--now", unit, "cube-external")
     secret.unlink(missing_ok=True)
     stamp.unlink(missing_ok=True)

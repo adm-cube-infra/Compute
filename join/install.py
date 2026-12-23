@@ -80,6 +80,7 @@ if not client_file.exists() or "--enroll" in sys.argv:
         name: " ".join(Path(name + ".pub").read_text().split()[:2])
         for name in ("watch", "stream")
     }
+    keys["host"] = " ".join(Path("/etc/ssh/ssh_host_ed25519_key.pub").read_text().split()[:2])
     response = post("claim", token=token, keys=keys)
     del token
     client_file.write_text(client)
@@ -114,6 +115,7 @@ try:
     run("bash", "cube-compute/join/configure")
     post("report", step="services")
     run("bash", "cube-compute/join/services")
+    run("bash", "cube-compute/join/links")
     post("report", step="verify")
     print("安装完成，请在门户核对采样与回执。")
 except BaseException:
