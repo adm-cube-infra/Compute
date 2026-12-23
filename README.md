@@ -1,5 +1,13 @@
 # Cube Compute
 
+## Cube 版本说明
+
+在 [Cube Portal](https://github.com/adm-cube-infra/Portal) 登记新节点后，管理员在目标机器上运行接入命令。节点使用本地策略副本检查权限，向门户报告生效状态和活动 SSH 会话。
+
+同一成员可以在一台节点上拥有 SSH 和受限 sudo，在另一台节点上仅有 SSH。公网 SSH 另行授权。节点上的资源采集器将用量交给 [Cube Usage](https://github.com/adm-cube-infra/Usage) 汇总。
+
+## 组件概览
+
 计算节点接入、SSH 会话管理、节点策略同步与 sudo 授权。
 
 | 子目录 | 内容 |
