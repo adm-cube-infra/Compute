@@ -8,6 +8,13 @@
 
 同一成员可以在一台节点上拥有 SSH 和受限 sudo，在另一台节点上仅有 SSH。公网 SSH 另行授权。节点上的资源采集器将用量交给 [Cube Usage](https://github.com/adm-cube-infra/Usage) 汇总。
 
+## 接入已有服务器
+
+1. 接入前清点现有账号、UID、GID、主目录和作业，保留可用的本地应急账号。新克隆的节点应在登记前生成独立的 machine-id 和 SSH 主机密钥。
+2. 逐台登记。对照节点本地 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` 的结果确认主机指纹，等待生效后再接入下一台。
+3. 迁移存量账号时，超级管理员在门户按节点关联。原 UID、GID 和主目录保留，锁定的占位账号用于保留原身份。另行授予 SSH 权限后，使用新连接检查 `id`、`pwd` 和原文件。
+4. 需要统计用量时，再按 [Usage 部署指南](https://github.com/adm-cube-infra/Usage/blob/cube-main/Deploy.md) 配置采集和传输。历史记录的共享在门户单独确认。
+
 ## 组件概览
 
 计算节点接入、SSH 会话管理、节点策略同步与 sudo 授权。
