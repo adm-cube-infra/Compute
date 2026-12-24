@@ -64,7 +64,6 @@ if not Path("before.tgz").exists():
         "-C",
         "/",
         "etc/ssh",
-        "etc/hosts",
         "etc/nsswitch.conf",
         "etc/pam.d",
         "etc/sudoers.d",
@@ -121,7 +120,7 @@ try:
     print("安装完成，请在门户核对策略回执。")
 except BaseException:
     if not Path("completed").exists():
-        run("tar", "xzf", "before.tgz", "-C", "/")
+        run("tar", "xzf", "before.tgz", "--exclude=etc/hosts", "-C", "/")
         for path in (
             "/etc/ssh/sshd_config.d/60-cube.conf",
             "/etc/sudoers.d/cube-compute-admins",
@@ -134,6 +133,7 @@ except BaseException:
                 "disable",
                 "--now",
                 "cube-agent",
+                "cube-addresses.timer",
                 "cube-sessions.timer",
                 *(["cube-forward", "accounting-collector"] if config.get("collector") else []),
             ],

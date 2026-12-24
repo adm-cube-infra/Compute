@@ -4,6 +4,10 @@
 
 首装时确认 `ldap.reader` 与 SSO、Portal、Compute 三端一致，默认为 `CUBE_LDAP_READER`。自定义名称用 `CUBE_` 开头，后接大写英文字母或数字，允许用单个下划线分段，总长不超过 31。其余三个内置服务账号名称不可复用。旧环境的账号、策略和节点绑定不会随配置文件自动迁移。
 
+采用 dns 模式时，在 M、每台计算节点和独立 Web 主机解析 `management${SUFFIX}.${IN}` 到 M 内网地址，计算节点还要解析 `id${SUFFIX}.${IN}`。接入前从各机用 getent ahostsv4 核对解析。管理域名用于 SSH 和 HTTPS 机器接口，由内部 CA 签发证书，不对公网暴露。M 必须能解析各台计算节点登记的完整域名。
+
+Portal 与 Compute 的 config.yaml 使用相同的 `site.transport`。新示例为 `dns`，计算节点和管理机用内网域名连接。选 `ip` 时，SSH、节点上报和业务退出使用已配置的管理 IP 或登记的节点 IP，旧配置缺省按 ip 处理。认证、门户、LDAPS 和业务站点仍使用证书覆盖的域名。独立 Web 的 SSH 目标由 web_trust 单独指定。切换后须重新渲染、安装并刷新主机密钥条目，详见 [Portal 网络维护](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md)。
+
 ## 1. 在管理机准备计算节点模板
 
 使用 M 上的 root Bash。沿用站点配置，核对 LDAP、管理机 SSH 端口和回环隧道端口与 Portal 一致。`ssh.recovery_user` 对应目标计算节点已有的本地维护账号，首轮接入请先确认该账号可登录。
@@ -20,7 +24,7 @@ from pathlib import Path
 import os,yaml
 f = Path("src/Compute/config.yaml")
 cfg = yaml.safe_load(f.read_text())
-cfg["site"].update(management_ip=os.environ["M"], internal_domain=os.environ["IN"],
+cfg["site"].update(management_ip=os.environ.get("MGMT",os.environ["M"]), internal_domain=os.environ["IN"],
                    external_domain=os.environ["OUT"], host_suffix=os.environ["SUFFIX"])
 f.write_text(yaml.safe_dump(cfg,allow_unicode=True))
 PY
@@ -73,8 +77,14 @@ getent -s files passwd user
 
 ## 在役节点变更
 
-保留本地运维入口。在门户进入维护，等待策略生效。办公网 IP 或名称变更时先撤下已发布的外网入口。保持新地址可由 M 访问，更新真实 DNS 或客户端 hosts，点击“变更地址”。新地址必须在接入网段内，程序使用原 SSH 主机公钥验证。变更主机名前缀时无需重复输入域名后缀。重装或换机应重新登记。
+保留本地运维入口。在门户进入维护，等待策略生效。跨机连接使用稳定内网域名，逐台检查 DNS 或 hosts 与登记 IP、来源限制是否一致。重装或换机应重新登记。
 
 “轮换通信与采集凭据”更新推送 SSH 密钥和节点令牌。按 Usage 参考步骤安装过采集端的节点同时更新实时转发密钥和数据库密码。核对维护事件，再启用。查看 cube-agent、cube-forward 和 accounting-collector 的日志，核对策略回执、快照和数据库采样时间。未安装台账时只检查 cube-agent。保留 /root/lab/pre-cache 状态目录。
 
-升级时先从当前 Portal 重新生成接入包，确保节点上的 /usr/local/sbin/cube-links-node 来自该包的 bindings/node.py。节点重装后不要把新主机公钥覆盖到旧记录。管理入口变更另见 [Portal 迁移指南](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md)。
+升级时先从当前 Portal 重新生成接入包，确保节点上的 /usr/local/sbin/cube-links-node 来自该包的 bindings/node.py。节点重装后不要把新主机公钥覆盖到旧记录。管理入口变更另见 [Portal 网络设置](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md)。
+
+## 网络配置
+
+新接入节点自动安装 /etc/cube-addresses.yaml、cube-addresses.service 和 cube-addresses.timer。DNS 模式的 management 字段为固定管理内网域名，各主机名只应返回一个 IPv4。保持原主机公钥，换 IP 时更新网卡及对应 A 记录。管理机检查新计算地址，节点定时检查管理地址。检查间隔约一分钟，受本机 DNS 缓存影响。只在开发环境手动更新 hosts。查看 `journalctl -u cube-addresses -n 40`。旧配置备份在 /var/backups/cube-addresses，仅限 root。
+
+已有节点先完成 [Portal 端升级](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md)。将本版渲染好的 cube-compute 目录送到目标机，在该目录执行 `apt-get install -y python3-yaml && bash join/install-addresses`。重复安装保留已有运行配置。立即应用时用 `systemctl start cube-addresses.service`。更换域名、重装和跨网段不在此流程内。

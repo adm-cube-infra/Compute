@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply Cube management addresses on this compute node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 -I /usr/local/lib/cube-node/addresses.py
+TimeoutStartSec=5min

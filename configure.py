@@ -107,7 +107,18 @@ def envfile(name, values):
 
 def generate(cfg):
     site = cfg["site"]
-    addr = str(ipaddress.IPv4Address(site["management_ip"]))
+    # The first render needs an address for local listeners and source ACLs.
+    endpoint = site["management_ip"]
+    if endpoint == "management" + site["host_suffix"] + "." + site["internal_domain"]:
+        import socket
+        try:
+            ips = {row[4][0] for row in socket.getaddrinfo(domain(endpoint), None, socket.AF_INET)}
+        except socket.gaierror as exc:
+            raise ValueError("cannot resolve management hostname") from exc
+        check(len(ips) == 1, "management hostname must resolve to one IPv4")
+        endpoint = ips.pop()
+    addr = str(ipaddress.IPv4Address(endpoint))
+    check(site["transport"] in ("dns", "ip"), "site.transport")
     suffix = site["host_suffix"]
     check(re.fullmatch("(?:-[a-z0-9-]{1,24})?", suffix), "host_suffix")
     internal = domain(site["internal_domain"])
@@ -215,22 +226,22 @@ def generate(cfg):
             + str(ldap["network_timeout_seconds"]),
         },
     )
-    edit(
-        "join/install.py",
-        {
-            "/root/lab/pre-cache": directory,
-            "portal" + suffix + "." + internal: domain(
-                join["portal_host"] or "portal" + suffix + "." + internal
-            ),
-        },
-    )
+    portal = "portal" + suffix + "." + internal
+    entry = domain(join["portal_host"] or portal)
+    edit("join/install.py", {"/root/lab/pre-cache": directory, portal: entry})
     mgmt_port = join["management_ssh_port"]
     edit("agent/agent.py", {'"-T",': f'"-T", "-p", "{mgmt_port}",'})
-    host = addr if mgmt_port == 22 else f"[{addr}]:{mgmt_port}"
+    controller = domain("management" + suffix + "." + internal)
+    if site["transport"] == "ip":
+        for name in ("agent/agent.py", "ssh/connections.py", "join/configure", "join/forward.service"):
+            edit(name, {controller: addr})
+        controller = addr
+    write("join/cube-addresses.yaml", f"management: {controller}\n")
+    host = controller if mgmt_port == 22 else f"[{controller}]:{mgmt_port}"
     edit(
         "join/configure",
         {
-            "write_text('" + addr + " '": "write_text('" + host + " '",
+            "write_text('" + controller + " '": "write_text('" + host + " '",
             "Path('forward').read_text().replace('usage1@','usage'+c['watch']+'@')": "Path('cube-compute/join/forward.service').read_text().replace('CUSER@','usage'+c['watch']+'@')",
             "node+'\\n')\n    Path('/etc/adm-accounting/secrets/collector')": "node+'\\nADM_DB_PORT="
             + str(join["local_db_port"])
@@ -274,6 +285,8 @@ def main():
         parser.error("choose a new output directory")
     try:
         cfg = read(args.config)
+        if isinstance(cfg, dict) and isinstance(cfg.get("site"), dict):
+            cfg["site"].setdefault("transport","ip")
         shape(cfg, read(ROOT / "config.example.yaml"))
         with tempfile.TemporaryDirectory(
             dir=None if args.check else target.parent

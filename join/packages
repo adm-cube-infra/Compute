@@ -1,7 +1,7 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-if ! test -f packages.done;then
- apt-get -o Acquire::Retries=2 install -y --no-install-recommends libnss-db python3-venv libpam-sss libnss-sss sssd-ldap sssd-tools ldap-utils ca-certificates
+if ! test -f packages.done || ! /usr/bin/python3 -I -c "import yaml"; then
+ apt-get -o Acquire::Retries=2 install -y --no-install-recommends libnss-db python3-yaml python3-venv libpam-sss libnss-sss sssd-ldap sssd-tools ldap-utils ca-certificates
  touch packages.done
 fi
 install -d -m755 /usr/local/lib/cube-node

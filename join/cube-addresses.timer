@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the Cube management address periodically
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

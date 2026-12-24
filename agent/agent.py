@@ -50,7 +50,7 @@ cmd = [
     "-oConnectTimeout=5",
     "-i",
     "/etc/cube-push/key",
-    "cube-watch" + node + "@192.0.2.229",
+    "cube-watch" + node + "@management-test.internal.example.org",
 ]
 with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as stream:
     try:

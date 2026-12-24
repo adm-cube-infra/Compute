@@ -40,6 +40,16 @@ class ConfigTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode == 0, success, result.stderr)
 
+    def test_explicit_ip_transport(self):
+        self.data["site"]["transport"] = "ip"
+        self.data["join"]["management_ssh_port"] = 222
+        self.render()
+        for file in ("agent/agent.py","ssh/connections.py","join/forward.service","join/configure"):
+            content=(self.target/file).read_text()
+            self.assertIn("198.51.100.9",content)
+            self.assertNotIn("management.campus.example.net",content)
+        self.assertIn("[198.51.100.9]:222",(self.target/"join/configure").read_text())
+
     def test_service_name(self):
         self.data["ldap"]["reader"] = "CUBE_DIRECTORY_2"
         self.render()
@@ -118,6 +128,25 @@ class ConfigTest(unittest.TestCase):
         self.assertNotIn("%sudo", text("sudo/full.sudoers"))
         self.assertIn("%@FULL_GROUP@", text("sudo/full.sudoers"))
 
+    def test_controller_transports(self):
+        self.data["site"]["host_suffix"] = "-private"
+        self.render()
+        host = "management-private.campus.example.net"
+        self.assertEqual(yaml.safe_load((self.target / "join/cube-addresses.yaml").read_text()),
+                         {"management": host})
+        for path, marker in (
+            ("agent/agent.py", "@" + host),
+            ("join/forward.service", "@" + host),
+            ("join/configure", "write_text('" + host + " '"),
+            ("ssh/connections.py", 'HTTPSConnection("' + host + '"'),
+        ):
+            text = (self.target / path).read_text()
+            self.assertIn(marker, text, path)
+            self.assertNotIn("198.51.100.9", text, path)
+        keys = (self.target / "join/configure").read_text()
+        self.assertEqual(keys.count("write_text('" + host + " '"), 2)
+        self.assertIn('restrict,from="198.51.100.9"', (self.target / "join/links").read_text())
+
     def test_component(self):
         self.data["ssh"]["tunnel_port"] = 3222
         self.data["join"]["management_ssh_port"] = 222
@@ -130,6 +159,6 @@ class ConfigTest(unittest.TestCase):
             "ldaps://id.campus.example.net:1636", (ssh / "sssd.conf").read_text()
         )
         self.assertIn(
-            "[198.51.100.9]:222", (self.target / "join/configure").read_text()
+            "[management.campus.example.net]:222", (self.target / "join/configure").read_text()
         )
         self.assertIn("ssh -p 222 ", (self.target / "join/forward.service").read_text())

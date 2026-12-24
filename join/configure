@@ -16,12 +16,12 @@ c=json.load(open('config.json'))
 node=c['id']
 Path('/etc/cube-node').write_text(node+'\n')
 Path('/etc/cube-push/node').write_text(c['watch']+'\n')
-Path('/etc/cube-push/hosts').write_text('192.0.2.229 '+c['hostkey']+'\n')
+Path('/etc/cube-push/hosts').write_text('management-test.internal.example.org '+c['hostkey']+'\n')
 if c.get('collector'):
     import shutil
     Path('/etc/adm-accounting/secrets').mkdir(mode=0o700,parents=True,exist_ok=True)
     shutil.copyfile('stream','/etc/adm-accounting/stream')
-    for d in ('cube-push','adm-accounting'):Path('/etc/'+d+'/hosts').write_text('192.0.2.229 '+c['hostkey']+'\n')
+    for d in ('cube-push','adm-accounting'):Path('/etc/'+d+'/hosts').write_text('management-test.internal.example.org '+c['hostkey']+'\n')
     Path('/etc/adm-accounting/collector.env').write_text('ADM_NODE_ID='+node+'\n')
     Path('/etc/adm-accounting/secrets/collector').write_text(c['collector'])
     Path('/etc/systemd/system/cube-forward.service').write_text(Path('forward').read_text().replace('usage1@','usage'+c['watch']+'@'))

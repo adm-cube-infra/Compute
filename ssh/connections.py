@@ -13,7 +13,7 @@ cache = Path("/run/cube-auth-metadata")
 
 
 def api(action, **data):
-    conn = http.client.HTTPSConnection("192.0.2.229", timeout=5, context=ssl.create_default_context(cafile="/usr/local/share/ca-certificates/cube.crt"))
+    conn = http.client.HTTPSConnection("management-test.internal.example.org", timeout=5, context=ssl.create_default_context(cafile="/usr/local/share/ca-certificates/cube.crt"))
     try:
         conn.request(
             "POST",

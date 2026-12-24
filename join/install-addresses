@@ -1,0 +1,16 @@
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+/usr/bin/python3 -I -c 'import yaml' || { echo '请先安装 python3-yaml' >&2; exit 1; }
+install -d -m755 /usr/local/lib/cube-node
+install -m644 addresses.py /usr/local/lib/cube-node/addresses.py
+install -m644 cube-addresses.{service,timer} /etc/systemd/system/
+if [[ ! -e /etc/cube-addresses.yaml && ! -L /etc/cube-addresses.yaml ]]; then
+    install -m600 cube-addresses.yaml /etc/cube-addresses.yaml
+fi
+systemctl daemon-reload
+if ! systemctl start cube-addresses.service; then
+    echo '管理地址应用失败，请检查 /etc/cube-addresses.yaml、管理域名的唯一 IPv4 解析及 journalctl -u cube-addresses.service' >&2
+    exit 1
+fi
+systemctl enable --now cube-addresses.timer

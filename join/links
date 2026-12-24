@@ -24,3 +24,4 @@ with tmp.open("x") as f:
     f.write("\n".join(lines)+"\n")
 tmp.replace(auth)
 PYTHON
+bash cube-compute/join/install-addresses
