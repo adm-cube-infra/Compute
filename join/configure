@@ -14,6 +14,8 @@ from pathlib import Path
 import json
 c=json.load(open('config.json'))
 node=c['id']
+if c['instance'] != Path('/etc/cube-node-uuid').read_text().strip():
+    raise ValueError('node UUID mismatch')
 Path('/etc/cube-node').write_text(node+'\n')
 Path('/etc/cube-push/node').write_text(c['watch']+'\n')
 Path('/etc/cube-push/hosts').write_text('management-test.internal.example.org '+c['hostkey']+'\n')
@@ -22,7 +24,7 @@ if c.get('collector'):
     Path('/etc/adm-accounting/secrets').mkdir(mode=0o700,parents=True,exist_ok=True)
     shutil.copyfile('stream','/etc/adm-accounting/stream')
     for d in ('cube-push','adm-accounting'):Path('/etc/'+d+'/hosts').write_text('management-test.internal.example.org '+c['hostkey']+'\n')
-    Path('/etc/adm-accounting/collector.env').write_text('ADM_NODE_ID='+node+'\n')
+    Path('/etc/adm-accounting/collector.env').write_text('ADM_NODE_UUID='+c['instance']+'\nADM_NODE_ID='+node+'\n')
     Path('/etc/adm-accounting/secrets/collector').write_text(c['collector'])
     Path('/etc/systemd/system/cube-forward.service').write_text(Path('forward').read_text().replace('usage1@','usage'+c['watch']+'@'))
     Path('/etc/systemd/system/cube-forward.service').chmod(0o644)

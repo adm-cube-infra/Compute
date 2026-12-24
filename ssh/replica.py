@@ -16,10 +16,19 @@ def run(*args):
     return subprocess.check_output(args, text=True, timeout=8)
 
 
+def validate_instance(bundle):
+    instance = Path("/etc/cube-node-uuid").read_text().strip()
+    if bundle["node"] != node or not instance or bundle.get("instance") != instance:
+        raise ValueError("wrong node UUID")
+    if (Path("/var/lib/cube-bindings") / "instance").read_text().strip() != instance:
+        raise ValueError("wrong bindings UUID")
+
+
 def read():
     data = json.loads((current / "policy").read_text())
     bundle = data["bundle"]
-    if bundle["node"] != node or fingerprint(bundle) != data["proof"]:
+    validate_instance(bundle)
+    if fingerprint(bundle) != data["proof"]:
         raise ValueError("invalid policy")
     return data
 
@@ -38,6 +47,8 @@ def render(bundle):
         a[0].split("@")[0]: a
         for a in (s.split(":") for s in run("sss_override", "user-find").splitlines())
     }
+    from nodeproof import verify_overrides
+    verify_overrides(Path("/var/lib/cube-bindings"), bundle["instance"], overrides, users)
     groups = dict(bundle["groups"])
     groups.update({"cube-compute": 31000, "cube-compute-admins": 31001, "sudo": 27})
     members = {k: [] for k in groups}
@@ -100,10 +111,17 @@ def synchronize(*, local=False):
         fcntl.flock(f, fcntl.LOCK_EX)
         data = read() if local else api("snapshot")
         bundle = data["bundle"]
-        if bundle["node"] != node:
-            raise ValueError("wrong node")
+        validate_instance(bundle)
         proof = fingerprint(bundle)
-        previous = read() if current.exists() else None
+        previous = None
+        if current.exists():
+            # Legacy snapshots can be superseded only by an authenticated fetch,
+            # never by --refresh-local or by the login path.
+            legacy = json.loads((current / "policy").read_text())["bundle"]
+            if not local and "instance" not in legacy and legacy["node"] == node:
+                pass
+            else:
+                previous = read()
         if previous and (bundle["revision"], data["generation"]) < (
             previous["bundle"]["revision"],
             previous["generation"],

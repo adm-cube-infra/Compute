@@ -1,3 +1,4 @@
+# 节点 UUID 在门户逐台指定或自动分配，接入时通过 --instance 核对。
 # 域名不带协议。生产环境可将 host_suffix 设为 ""。
 site:
   transport: dns  # dns 使用内网域名，ip 使用登记 IPv4。两端保持一致。

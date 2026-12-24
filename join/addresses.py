@@ -18,6 +18,7 @@ API = "usr/local/lib/cube-node/connections.py"
 FORWARD = "etc/systemd/system/cube-forward.service"
 PUSH = "etc/cube-push/hosts"
 STREAM = "etc/adm-accounting/hosts"
+USAGE_HOST = "etc/adm-accounting/usage-host"
 AUTH = "root/.ssh/authorized_keys"
 CONFIG = "etc/cube-addresses.yaml"
 RESTRICTED = re.compile(
@@ -84,8 +85,17 @@ def plan(root):
         API: r'http\.client\.HTTPSConnection\("([^"]+)"',
         PUSH: r'^(?:\[)?([a-zA-Z0-9.-]+)(?:\]:\d+)?[ \t]+ssh-ed25519 ',
     }
-    if (root / FORWARD).exists() or (root / STREAM).exists():
-        replacements[FORWARD] = r"usage\d+@([a-zA-Z0-9.-]+)(?=['\s]|$)"
+    forward_host = r"usage\d+@([a-zA-Z0-9.-]+)(?=['\s]|$)"
+    if (root / USAGE_HOST).exists() or (root / USAGE_HOST).is_symlink():
+        # An independent Usage endpoint has its own DNS name and SSH host pin.
+        usage = read(USAGE_HOST).strip()
+        if (usage in allowed or len(usage) > 253
+                or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", usage)):
+            raise ValueError("invalid independent Usage hostname")
+        substitute(read(FORWARD), forward_host, {usage}, usage, FORWARD)
+        substitute(read(STREAM), replacements[PUSH], {usage}, usage, STREAM)
+    elif (root / FORWARD).exists() or (root / STREAM).exists():
+        replacements[FORWARD] = forward_host
         replacements[STREAM] = replacements[PUSH]
     result = {}
 
@@ -130,7 +140,7 @@ def activate(root, changes):
         units.append("sssd")
     if changes.intersection((AGENT, PUSH, AUTH)):
         units.append("cube-agent")
-    if (root / FORWARD).exists() and changes.intersection((FORWARD, STREAM, AUTH)):
+    if (root / FORWARD).exists() and not (root / USAGE_HOST).exists() and changes.intersection((FORWARD, STREAM, AUTH)):
         units.append("cube-forward")
     if units:
         run("systemctl", "try-restart", *units)

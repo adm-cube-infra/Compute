@@ -34,26 +34,36 @@ python3 src/Compute/configure.py --config "$BASE/src/Compute/config.yaml" --outp
 
 ## 2. 在 M 发布安装器
 
-本版本安装器会安装回环 SSH 入口和 Tunnel 客户端，即使暂时不发布外网也需要 cloudflared 的目标平台二进制。将从发行方取得并验证的 Linux amd64 文件装到 `/usr/bin/cloudflared`，权限 0755。接入包仅放公有材料，绝不放接入令牌、私钥或数据库密码。
+M 与计算节点可分别使用 Debian 13 amd64 或 arm64。发布一个通用接入包，安装器按计算节点的 `uname -m` 选择 Linux amd64（x86_64）或 arm64（aarch64）文件。安装时会准备回环 SSH 入口和 Tunnel 客户端，发布外网权限仍需单独授权。接入包仅放公有材料，绝不放接入令牌、私钥或数据库密码。
+
+`--prepare-clients` 从 [cloudflared 2026.12.2](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) 下载两种架构的文件，核对 ELF 架构与固定的 SHA256。M 无需执行计算节点的二进制，也不会覆盖管理机的 Tunnel 服务。已有文件校验失败时会停止。若 M 无法访问 GitHub，先在联网的 Python 3.11+ 主机运行 `python3 join/install.py --prepare-clients clients`，将 clients 目录内两个原名文件送到 M 的 `/root/lab/clients`，执行 `export CLIENT_CACHE=/root/lab/clients` 后按下文发布。
 
 ```bash
 cd /root/lab
 source ./site
 set -euo pipefail
-/usr/bin/cloudflared --version
 dir=$(mktemp -d)
+if [[ -n ${CLIENT_CACHE:-} ]]; then
+    cp "$CLIENT_CACHE"/cloudflared-linux-{amd64,arm64} "$dir/"
+    python3 cube-compute/join/install.py --prepare-clients "$dir" --offline
+else
+    python3 cube-compute/join/install.py --prepare-clients "$dir"
+fi
 mkdir "$dir/collector"
 cp -r cube-compute cube-portal/bindings "$dir/"
-cp cube-portal/policy/nodeproof.py /usr/bin/cloudflared "$dir/"
+cp cube-portal/policy/nodeproof.py "$dir/"
 cp ca.crt "$dir/cube.crt"
 install -d -m755 /usr/local/share/cube-join
-tar -C "$dir" -czf "$dir/package.tgz" cube-compute bindings nodeproof.py cloudflared cube.crt collector
+tar -C "$dir" -czf "$dir/package.tgz" cube-compute bindings nodeproof.py cloudflared-linux-amd64 cloudflared-linux-arm64 cube.crt collector
 install -m644 "$dir/package.tgz" /usr/local/share/cube-join/
 install -m644 cube-compute/join/install.py /usr/local/share/cube-join/
 curl -fsS "https://$PORTAL/join/install.py" | cmp - cube-compute/join/install.py
 curl -fsS "https://$PORTAL/join/package.tgz" | cmp - "$dir/package.tgz"
 systemctl is-active cube-enroll.timer
+rm -rf -- "$dir"
 ```
+
+节点在本地重新校验所选文件的架构及 SHA256。切换版本时，核对发行方的两份摘要后同步更新 `join/install.py` 里的 `RELEASE` 与 `CLIENTS`，重新渲染，并在无接入任务时一并发布安装器和压缩包。若节点保留旧版安装器，请重新从门户下载。仅用于管理机自身的 cloudflared 另按本机架构安装。
 
 这是无台账依赖的接入包。采集组件可在 [Usage 部署](https://github.com/adm-cube-infra/Usage/blob/cube-main/Deploy.md) 时另装。修改节点模板后重新生成并发布接入包，已接入节点按维护流程升级。
 
@@ -63,6 +73,7 @@ systemctl is-active cube-enroll.timer
 2. 在节点上检查环境。已有 SSSD、本地 passwd.db、group.db、Cube sudo 或 SSH 配置时安装器会停止。保留原配置，先解决冲突再继续。
 
 ```bash
+uname -m
 apt-get update
 apt-get install -y python3 ca-certificates openssh-server sudo
 timedatectl show -p NTPSynchronized --value
@@ -71,9 +82,18 @@ visudo -c
 getent -s files passwd user
 ```
 
-3. 超级管理员依次打开 **授权管理 → 计算节点接入**，填写节点标题和真实 IP，登记并签发令牌。复制页面命令到该节点以 root 执行，按提示输入令牌。若页面只展示下载与预检命令，预检完成后执行 `python3 /root/cube-join.py --enroll`。不要将令牌放在命令行或共享脚本中。
+3. 超级管理员依次打开 **授权管理 → 计算节点接入**，填写节点标题和真实 IP，按需填写完整的节点 UUID，留空由门户分配。登记并签发令牌。复制页面命令到该节点以 root 执行，按提示输入令牌。手动执行时用 `python3 /root/cube-join.py --enroll --instance <门户显示的完整UUID>`，将尖括号连同内容一起替换。不要将令牌放在命令行或共享脚本中。
 4. 核对门户显示的主机指纹与 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`，等待核验结束，点击 **确认启用**。看到已生效再接入下一台。取消只撤销 IAM 记录，已安装文件由节点管理员核查。失败时查 `journalctl -u cube-enroll` 和节点 `/root/lab/pre-cache/before.tgz`。
-5. 在节点检查 `systemctl is-active ssh sssd cube-agent cube-sessions.timer`。分别验证原有账号、公钥、任务、统一账号、sudo。只授予节点 SSH 的普通用户应能登录但无完整 sudo。公网权限需另行授予，保留 2222 在回环地址。
+5. 用 root 执行 `cat /etc/cube-node /etc/cube-node-uuid`，逐项核对短编号与完整 UUID。在节点检查 `systemctl is-active ssh sssd cube-agent cube-sessions.timer`。执行 `/usr/local/lib/cube-node/cloudflared --version` 确认目标程序可运行。分别验证原有账号、公钥、任务、统一账号、sudo。只授予节点 SSH 的普通用户应能登录但无完整 sudo。公网权限需另行授予，保留 2222 在回环地址。
+
+## 身份核验、续接和移除
+
+站点共用的 `config.yaml` 不填节点 UUID。接入时门户将 UUID 绑定到这台主机。节点策略、SSH 账号关联数据和 Usage 采样均需匹配该 UUID。短编号用于显示、命令和账号命名。不要在克隆镜像中保留已接入节点的凭据、主机密钥、采集队列、SSSD 缓存或身份关联数据。
+
+- 安装中断且已领取凭据时，在原节点重新运行 `python3 /root/cube-join.py`。如果门户重新签发了令牌，用上节的 `--enroll --instance` 命令。重新接入已脱离的原节点要求保留原客户端凭据和原 SSH 主机密钥。不要把凭据复制给替换机。
+- 从未记录 UUID 的早期版本升级时，先在 M 按 Portal 的升级流程导入在役节点并核对编号、地址和主机指纹。按第 2 节发布新版安装包，节点下载新版安装器，执行 `python3 /root/cube-join.py --adopt --instance <原记录完整UUID>`。它会验证管理端的登记记录、本机缓存与当前凭据，首次核验时会将既有绑定记录标记为本实例，并在本机保存原有 SSSD 覆盖用于比对，先确认其归属、完成未结束的关联操作。随后按在役维护流程同时升级 `nodeproof.py`、`replica.py`、`connections.py` 和 `bindings/node.py`。已接入 Usage 的节点还需按 Usage 指南核对历史编号与 UUID 映射。
+- 脱离和永久归档时，门户逐一通知已接入的 Usage，按台账实例和计算节点的两个 UUID 校验目标。脱离时暂停转发、锁定写入账号，原节点重新接入并启用后恢复。归档后旧记录保留，旧采集凭据不再恢复。每个 Usage 主机都应安装本版 Portal 的 Web 信任组件和 Usage 的 `scripts/node_lifecycle.py`。如操作未完成，核对主机可达性、实例凭据和 `applications.json` 的映射，修复后重试。
+- 替换或重装时先脱离并归档旧记录。永久归档或取消首次接入后可按原标题、IP 重新登记，使用新的 UUID、节点编号、DNS 标签和权限组。先更新新标签的内网解析。不要从旧实例复制 `/root/lab/pre-cache`、`/etc/cube-*`、`/var/lib/cube-*` 或台账数据。
 
 ## 在役节点变更
 

@@ -105,6 +105,33 @@ class Addresses(unittest.TestCase):
         self.assertIn("usage12@192.0.2.20", self.read(a.FORWARD))
         self.assertEqual(a.plan(self.root), {})
 
+    def test_independent_usage_pin_survives_management_move(self):
+        a = self.a
+        usage = "usage.lab.example.net"
+        self.write(a.USAGE_HOST, usage + "\n")
+        unit = self.read(a.FORWARD).replace("usage12@192.0.2.10", "usage12@" + usage)
+        self.write(a.FORWARD, unit)
+        pin = f"[{usage}]:222 ssh-ed25519 usage-pin\n"
+        self.write(a.STREAM, pin)
+        self.change()
+        self.change("192.0.2.30", "ip")
+        self.assertIn("192.0.2.30", self.read(a.PUSH))
+        self.assertEqual(self.read(a.FORWARD), unit)
+        self.assertEqual(self.read(a.STREAM), pin)
+        self.assertFalse(any("cube-forward" in c.args for c in self.run_service.call_args_list))
+
+    def test_independent_usage_must_match_its_pin_and_forward(self):
+        a = self.a
+        usage = "usage.lab.example.net"
+        self.write(a.USAGE_HOST, usage + "\n")
+        with self.assertRaises(ValueError):
+            self.change()
+        self.write(a.FORWARD, self.read(a.FORWARD).replace("usage12@192.0.2.10", "usage12@" + usage))
+        with self.assertRaises(ValueError):
+            self.change()
+        self.assertIn("192.0.2.10", self.read(a.PUSH))
+        self.run_service.assert_not_called()
+
     def test_no_collector_dns_ip_change(self):
         a = self.a
         for name in (a.FORWARD, a.STREAM):
