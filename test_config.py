@@ -40,6 +40,18 @@ class ConfigTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode == 0, success, result.stderr)
 
+    def test_service_name(self):
+        self.data["ldap"]["reader"] = "CUBE_DIRECTORY_2"
+        self.render()
+        for f in ['ssh/sssd.conf']:
+            self.assertIn("CUBE_DIRECTORY_2", (self.target / f).read_text())
+
+    def test_reject_invalid_service_names(self):
+        for name in ("CUBE_Lower", "CUBE@LDAP", "CUBE_", "CUBE_WEB_LOGOUT", "CUBE__X"):
+            with self.subTest(name=name):
+                self.data["ldap"]["reader"] = name
+                self.render(False)
+
     def test_only_remote_node_agent(self):
         self.render()
         self.assertFalse((self.target / "agent/cube-local-proof.service").exists())

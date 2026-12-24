@@ -167,6 +167,7 @@ def snapshot(users):
                 + r"-[a-zA-Z0-9_.-]+[.]service",
                 cg,
             ):
+                users[owner]["managed_jobs"] = users[owner].get("managed_jobs", 0) + 1
                 continue
             procs.append((owner, p, start, cg, elevated, monitor))
         except (OSError, ValueError, IndexError, TypeError, subprocess.SubprocessError):
@@ -461,6 +462,23 @@ def reconcile(check, jobs, close_external, watch):
     # Measure age at observation, excluding slow directory checks below.
     sampled_at = time.clock_gettime(time.CLOCK_BOOTTIME)
     connections, procs = snapshot(users)
+    # Mutually exclusive buckets let Portal estimate overlap without exposing commands.
+    counts = {k: {} for k in users}
+    for k, p, start, cg, elevated, monitor in procs:
+        if monitor:
+            continue
+        kind = "detached"
+        for owner, row, group in connections.values():
+            if owner == k and (cg == group or cg.startswith(group + "/")):
+                kind = "external" if row.get("external") else "internal"
+                break
+        level = (1 if "/cube-elevated-limited" in cg else 2) if elevated else 0
+        key = kind, level
+        counts[k][key] = counts[k].get(key, 0) + 1
+    for k, buckets in counts.items():
+        users[k]["workload"] = [[*key, count] for key, count in buckets.items()]
+        if users[k].get("managed_jobs"):
+            users[k]["workload"].append(["detached", 0, users[k]["managed_jobs"]])
     decisions = {k: check(users[k]["name"], audit=True) for k in {x[0] for x in procs}}
     done = {}
     closing = {

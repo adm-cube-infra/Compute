@@ -192,9 +192,16 @@ def generate(cfg):
         re.fullmatch(r"dc=[a-zA-Z0-9-]+(,dc=[a-zA-Z0-9-]+)*", ldap["base_dn"]),
         "base_dn",
     )
-    dn = {"dc=cube,dc=test": ldap["base_dn"], "ldap-reader": word(ldap["reader"])}
+    reader = ldap["reader"]
+    check(
+        isinstance(reader, str) and len(reader) <= 31
+        and re.fullmatch(r"CUBE_[A-Z0-9]+(?:_[A-Z0-9]+)*", reader)
+        and reader not in {"CUBE_STATUS_READER", "CUBE_POSIX_ROLES", "CUBE_WEB_LOGOUT"},
+        "invalid Cube LDAP service name",
+    )
+    dn = {"dc=cube,dc=test": ldap["base_dn"], "CUBE_LDAP_READER": word(ldap["reader"])}
     directory = path(join["directory"])
-    edit("ssh/activate", {**dn, "/root/lab/pre-cache": directory})
+    edit("ssh/activate", {"dc=cube,dc=test": ldap["base_dn"], "/root/lab/pre-cache": directory})
     host = "id" + suffix + "." + internal
     edit(
         "ssh/sssd.conf",

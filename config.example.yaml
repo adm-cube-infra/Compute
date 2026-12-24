@@ -7,7 +7,7 @@ site:
 ldap:
   port: 636
   base_dn: dc=cube,dc=test
-  reader: ldap-reader
+  reader: CUBE_LDAP_READER
   min_uid: 27
   entry_cache_seconds: 15
   network_timeout_seconds: 3

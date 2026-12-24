@@ -2,6 +2,8 @@
 
 仅在接入计算节点时需要本仓库。请先完成 [Portal](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md) 安装与管理节点验收。管理机 SSH 与策略回执由 Portal 内置。无须在管理机再次安装 SSSD、PAM 或 sudo 组件。
 
+首装时确认 `ldap.reader` 与 SSO、Portal、Compute 三端一致，默认为 `CUBE_LDAP_READER`。自定义名称用 `CUBE_` 开头，后接大写英文字母或数字，允许用单个下划线分段，总长不超过 31。其余三个内置服务账号名称不可复用。旧环境的账号、策略和节点绑定不会随配置文件自动迁移。
+
 ## 1. 在管理机准备计算节点模板
 
 使用 M 上的 root Bash。沿用站点配置，核对 LDAP、管理机 SSH 端口和回环隧道端口与 Portal 一致。`ssh.recovery_user` 对应目标计算节点已有的本地维护账号，首轮接入请先确认该账号可登录。
@@ -68,3 +70,11 @@ getent -s files passwd user
 3. 超级管理员依次打开 **授权管理 → 计算节点接入**，填写节点标题和真实 IP，登记并签发令牌。复制页面命令到该节点以 root 执行，按提示输入令牌。若页面只展示下载与预检命令，预检完成后执行 `python3 /root/cube-join.py --enroll`。不要将令牌放在命令行或共享脚本中。
 4. 核对门户显示的主机指纹与 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`，等待核验结束，点击 **确认启用**。看到已生效再接入下一台。取消只撤销 IAM 记录，已安装文件由节点管理员核查。失败时查 `journalctl -u cube-enroll` 和节点 `/root/lab/pre-cache/before.tgz`。
 5. 在节点检查 `systemctl is-active ssh sssd cube-agent cube-sessions.timer`。分别验证原有账号、公钥、任务、统一账号、sudo。只授予节点 SSH 的普通用户应能登录但无完整 sudo。公网权限需另行授予，保留 2222 在回环地址。
+
+## 在役节点变更
+
+保留本地运维入口。在门户进入维护，等待策略生效。办公网 IP 或名称变更时先撤下已发布的外网入口。保持新地址可由 M 访问，更新真实 DNS 或客户端 hosts，点击“变更地址”。新地址必须在接入网段内，程序使用原 SSH 主机公钥验证。变更主机名前缀时无需重复输入域名后缀。重装或换机应重新登记。
+
+“轮换通信与采集凭据”更新推送 SSH 密钥和节点令牌。按 Usage 参考步骤安装过采集端的节点同时更新实时转发密钥和数据库密码。核对维护事件，再启用。查看 cube-agent、cube-forward 和 accounting-collector 的日志，核对策略回执、快照和数据库采样时间。未安装台账时只检查 cube-agent。保留 /root/lab/pre-cache 状态目录。
+
+升级时先从当前 Portal 重新生成接入包，确保节点上的 /usr/local/sbin/cube-links-node 来自该包的 bindings/node.py。节点重装后不要把新主机公钥覆盖到旧记录。管理入口变更另见 [Portal 迁移指南](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md)。
