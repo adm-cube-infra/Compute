@@ -4,7 +4,9 @@ Debian 13 的 amd64 和 arm64 管理机与计算节点可以混用。共用一�
 
 用登记时的 SSH 主机密钥核对节点身份。维护期间可单独轮换节点通信凭据和已接入的台账采集凭据。 详见[部署和维护指南](Deploy.md)。
 
-[部署指南](Deploy.md) · 仅在增加计算节点时需要此仓库。
+[Toolkit 节点接入](https://github.com/adm-cube-infra/Toolkit/blob/main/Compute.md) · [手工部署指南](Deploy.md)
+
+使用门户签发的配置时，每台节点单独检出 Toolkit。核对主机指纹并确认启用后，需要台账的节点再执行 `bin/collect`。
 
 ## Cube 版本说明
 
@@ -17,7 +19,7 @@ Debian 13 的 amd64 和 arm64 管理机与计算节点可以混用。共用一�
 1. 接入前清点现有账号、UID、GID、主目录和作业，保留可用的本地应急账号。新克隆的节点应在登记前生成独立的 machine-id 和 SSH 主机密钥。
 2. 逐台登记。对照节点本地 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` 的结果确认主机指纹，等待生效后再接入下一台。
 3. 迁移存量账号时，超级管理员在门户按节点关联。原 UID、GID 和主目录保留，锁定的占位账号用于保留原身份。另行授予 SSH 权限后，使用新连接检查 `id`、`pwd` 和原文件。
-4. 需要统计用量时，再按 [Usage 部署指南](https://github.com/adm-cube-infra/Usage/blob/cube-main/Deploy.md) 配置采集和传输。历史记录的共享在门户单独确认。
+4. 需要统计用量时，先在对应的 Usage 实例执行 `bin/up`，再在节点运行 `bin/collect`。手工部署时按 [Usage 部署指南](https://github.com/adm-cube-infra/Usage/blob/cube-main/Deploy.md) 配置采集和传输。历史记录的共享在门户单独确认。
 
 ## 组件概览
 
