@@ -1,6 +1,6 @@
 # Cube Compute
 
-[推荐部署 · Cube Toolkit](https://github.com/adm-cube-infra/Toolkit/blob/main/docs/compute.md) · [手动部署](Deploy.md) · [平台文档](https://github.com/adm-cube-infra/Docs)
+[手动部署](Deploy.md) · [平台文档](https://github.com/adm-cube-infra/Docs)
 
 Debian 13 的 amd64 和 arm64 管理机与计算节点可以混用。共用一份接入包，按目标节点架构选择和校验 cloudflared。
 
@@ -17,7 +17,7 @@ Debian 13 的 amd64 和 arm64 管理机与计算节点可以混用。共用一�
 1. 接入前清点现有账号、UID、GID、主目录和作业，保留可用的本地应急账号。新克隆的节点应在登记前生成独立的 machine-id 和 SSH 主机密钥。
 2. 逐台登记。对照节点本地 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` 的结果确认主机指纹，等待生效后再接入下一台。
 3. 迁移存量账号时，超级管理员在门户按节点关联。原 UID、GID 和主目录保留，锁定的占位账号用于保留原身份。另行授予 SSH 权限后，使用新连接检查 `id`、`pwd` 和原文件。
-4. 需要统计用量时，按[Toolkit 采集源管理](https://github.com/adm-cube-infra/Toolkit/blob/main/docs/usage.md)或 [Usage 手工部署](https://github.com/adm-cube-infra/Usage/blob/cube-main/Deploy.md) 配置采集。历史记录的共享在门户单独确认。
+4. 需要统计用量时，按 [Usage 手工部署](https://github.com/adm-cube-infra/Usage/blob/cube-main/Deploy.md) 配置采集。历史记录的共享在门户单独确认。
 
 ## 组件概览
 

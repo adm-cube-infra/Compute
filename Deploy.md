@@ -1,7 +1,5 @@
 # Cube Compute 计算节点接入
 
-本页用于手动部署。使用统一工具时，请按[Cube Toolkit 指南](https://github.com/adm-cube-infra/Toolkit/blob/main/docs/compute.md)操作。
-
 仅在接入计算节点时需要本仓库。请先完成 [Portal](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md) 安装与管理节点验收。管理机 SSH 与策略回执由 Portal 内置。无须在管理机再次安装 SSSD、PAM 或 sudo 组件。
 
 首装时确认 `ldap.reader` 与 SSO、Portal、Compute 三端一致，默认为 `CUBE_LDAP_READER`。自定义名称用 `CUBE_` 开头，后接大写英文字母或数字，允许用单个下划线分段，总长不超过 31。其余三个内置服务账号名称不可复用。旧环境的账号、策略和节点绑定不会随配置文件自动迁移。
