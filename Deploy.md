@@ -57,7 +57,7 @@ install -d -m755 /usr/local/share/cube-join
 tar -C "$dir" -czf "$dir/package.tgz" cube-compute bindings nodeproof.py cloudflared-linux-amd64 cloudflared-linux-arm64 cube.crt collector
 install -m644 "$dir/package.tgz" /usr/local/share/cube-join/
 install -m644 cube-compute/join/install.py /usr/local/share/cube-join/
-curl -fsS "https://$PORTAL/join/install.py" | cmp - cube-compute/join/install.py
+curl -4 --noproxy '*' -fsS "https://$PORTAL/join/install.py" | cmp - cube-compute/join/install.py
 curl -fsS "https://$PORTAL/join/package.tgz" | cmp - "$dir/package.tgz"
 systemctl is-active cube-enroll.timer
 rm -rf -- "$dir"
@@ -68,6 +68,8 @@ rm -rf -- "$dir"
 这是无台账依赖的接入包。采集组件可在 [Usage 部署](https://github.com/adm-cube-infra/Usage/blob/cube-main/Deploy.md) 时另装。修改节点模板后重新生成并发布接入包，已接入节点按维护流程升级。
 
 ## 3. 逐台接入计算节点
+
+直连 SSH 复用系统 sshd 和同一套 PAM 规则。安装不会改写原有监听范围。需要双栈时，先在受信网段分别放行 IPv4、IPv6，再用 `sshd -T | grep -E '^(addressfamily|listenaddress) '` 检查配置，`ss -lntp` 核对实际监听。保留控制台，分别用 `ssh -4`、`ssh -6` 验证授权成功和无授权拒绝。地址变化后重新测试。Tunnel 专用 sshd 保持监听 127.0.0.1，禁止把 2222 暴露给主机网络。LDAPS、策略下发和注册仍需内网 IPv4。
 
 1. 配置固定地址、内网 DNS、时间同步和软件源。先核对管理机预留用户名与 UID 清单。每台节点保留一条独立控制台或 root 连接。确认节点能信任门户 HTTPS 证书并能访问 M 的 22、443、636 端口。管理机也需要能访问节点的 SSH 端口。
 2. 在节点上检查环境。已有 SSSD、本地 passwd.db、group.db、Cube sudo 或 SSH 配置时安装器会停止。保留原配置，先解决冲突再继续。

@@ -154,6 +154,10 @@ class ConfigTest(unittest.TestCase):
         self.render()
         ssh = self.target / "ssh"
         self.assertIn("Port 3222", (ssh / "sshd.conf").read_text())
+        self.assertIn("ListenAddress 127.0.0.1", (ssh / "sshd.conf").read_text())
+        self.assertIn("lookup_family_order = ipv4_only", (ssh / "sssd.conf").read_text())
+        self.assertIn('source_address=("0.0.0.0", 0)', (ssh / "connections.py").read_text())
+        self.assertIn('"-4",', (self.target / "agent/agent.py").read_text())
         self.assertIn("0100007F:%04X" % 3222, (ssh / "connections.py").read_text())
         self.assertIn(
             "ldaps://id.campus.example.net:1636", (ssh / "sssd.conf").read_text()

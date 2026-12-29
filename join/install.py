@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import UUID
 import argparse
 import hashlib
+import http.client
 import tempfile
 
 os.umask(0o077)
@@ -39,6 +40,20 @@ def remember(path, value):
     tmp.replace(path)
 
 
+class ManagementHTTPS(urllib.request.HTTPSHandler):
+    """Keep Host, SNI and CA validation while dialing the LAN-only IPv4 listener."""
+
+    def https_open(self, req):
+        return self.do_open(http.client.HTTPSConnection, req, context=self._context,
+                            source_address=("0.0.0.0", 0))
+
+
+def management_open(req, *, timeout, context=None):
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                         ManagementHTTPS(context=context))
+    return opener.open(req, timeout=timeout)
+
+
 def post(op, **values):
     payload = json.dumps(dict(op=op, client=client, instance=instance, **values)).encode()
     req = urllib.request.Request(
@@ -46,7 +61,7 @@ def post(op, **values):
         data=payload,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=20) as response:
+    with management_open(req, timeout=20) as response:
         result = json.load(response)
         received = uuid_text(result["instance"])
         if instance and instance != received:
@@ -266,7 +281,8 @@ try:
     remember(local, instance)
     post("report", step="packages")
     Path("config.json").write_text(json.dumps(config))
-    urllib.request.urlretrieve(endpoint + "package.tgz", "package.tgz")
+    with management_open(endpoint + "package.tgz", timeout=90) as response, open("package.tgz", "wb") as out:
+        shutil.copyfileobj(response, out)
     unpack("package.tgz", arch)
     print("准备组件", config["id"], arch, "cloudflared", RELEASE, flush=True)
     run("bash", "cube-compute/join/packages")

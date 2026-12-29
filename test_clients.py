@@ -73,14 +73,16 @@ class Clients(unittest.TestCase):
                 entry.size = len(data)
                 package.addfile(entry, BytesIO(data))
 
-        def response(request, timeout):
+        def response(opener, request, timeout):
+            if isinstance(request, str) and request.endswith("/package.tgz"):
+                return BytesIO((self.stage / "package.tgz").read_bytes())
             self.calls.append(json.loads(request.data))
             return BytesIO(json.dumps(dict(id="c1", phase="installing", instance=self.uid)).encode())
 
         with contextlib.chdir(self.root), patch("pathlib.Path", sandbox), \
                 patch("os.umask"), patch("os.getuid", return_value=0), \
-                patch("os.uname") as uname, patch("urllib.request.urlretrieve"), \
-                patch("urllib.request.urlopen", response), patch("subprocess.run"), \
+                patch("os.uname") as uname, \
+                patch("urllib.request.OpenerDirector.open", response), patch("subprocess.run"), \
                 patch("subprocess.check_output", return_value=b"yes"), \
                 patch.object(sys, "argv", [INSTALLER]):
             uname.return_value.machine = machine

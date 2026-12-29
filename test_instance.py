@@ -42,7 +42,7 @@ class NodeIdentity(unittest.TestCase):
         target.write_text(text + "\n")
 
     def adopt(self, server_uid=None):
-        def response(request, timeout):
+        def response(opener, request, timeout):
             data = json.loads(request.data)
             self.assertEqual(data, dict(id=self.node, client="a" * 64, host="ssh-ed25519 abc",
                                         op="identity", instance=self.uid))
@@ -50,7 +50,7 @@ class NodeIdentity(unittest.TestCase):
         with patch("pathlib.Path", self.path), patch("os.getuid", return_value=0), \
                 patch("os.uname", return_value=SimpleNamespace(machine="x86_64")), \
                 patch("subprocess.check_output", return_value=""), \
-                patch("os.umask"), patch("os.chdir"), patch("urllib.request.urlopen", response), \
+                patch("os.umask"), patch("os.chdir"), patch("urllib.request.OpenerDirector.open", response), \
                 patch.object(sys, "argv", [INSTALLER, "--adopt", "--instance", self.uid.upper()]):
             runpy.run_path(INSTALLER, run_name="__main__")
 

@@ -38,6 +38,7 @@ node = Path("/etc/cube-push/node").read_text().strip()
 assert re.fullmatch("[a-z0-9]{1,16}", node)
 cmd = [
     "/usr/bin/ssh",
+    "-4",
     "-T",
     "-F",
     "/dev/null",
