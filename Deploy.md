@@ -8,6 +8,10 @@
 
 Portal 与 Compute 的 config.yaml 使用相同的 `site.transport`。新示例为 `dns`，计算节点和管理机用内网域名连接。选 `ip` 时，SSH、节点上报和业务退出使用已配置的管理 IP 或登记的节点 IP，旧配置缺省按 ip 处理。认证、门户、LDAPS 和业务站点仍使用证书覆盖的域名。独立 Web 的 SSH 目标由 web_trust 单独指定。切换后须重新渲染、安装并刷新主机密钥条目，详见 [Portal 网络维护](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md)。
 
+SSH 密码认证先用节点本地策略检查授权。未获授权时，PAM 直接按失败路径延迟返回，跳过本地和 LDAP 密码校验。因此目录侧不会记录这类密码尝试，排查时查看节点的 SSH 失败日志。已授权用户仍走原密码栈。密钥登录和密码登录均保留 account 阶段复核。外网入口的 `/etc/pam.d/cube-external` 须继续包含 `@include sshd`。
+
+升级时保留本地控制台和已登录的维护会话，先更新管理节点，再逐台更新计算节点。检查 `/etc/pam.d/sshd` 中的 `pam_faildelay.so` 和 `auth requisite pam_exec.so quiet /usr/local/sbin/cube-ssh` 均位于 `@include cube-auth` 前。分别验证应急账号、已授权账号和未授权测试账号。对同一未授权账号，在同一入口用相同客户端分别提交正确和错误密码，两次均应延迟提示拒绝，重试次数和最终断开方式相同。已启用外网时也要在外网入口复核。
+
 ## 1. 在管理机准备计算节点模板
 
 使用 M 上的 root Bash。沿用站点配置，核对 LDAP、管理机 SSH 端口和回环隧道端口与 Portal 一致。`ssh.recovery_user` 对应目标计算节点已有的本地维护账号，首轮接入请先确认该账号可登录。
@@ -84,7 +88,7 @@ visudo -c
 getent -s files passwd user
 ```
 
-3. 超级管理员依次打开 **授权管理 → 计算节点接入**，填写节点标题和真实 IP，按需填写完整的节点 UUID，留空由门户分配。登记并签发令牌。复制页面命令到该节点以 root 执行，按提示输入令牌。手动执行时用 `python3 /root/cube-join.py --enroll --instance <门户显示的完整UUID>`，将尖括号连同内容一起替换。不要将令牌放在命令行或共享脚本中。
+3. 超级管理员依次打开 **授权管理 → 应用管理 → 计算节点接入**，填写节点标题和真实 IP，按需填写完整的节点 UUID，留空由门户分配。登记并签发令牌。复制页面命令到该节点以 root 执行，按提示输入令牌。手动执行时用 `python3 /root/cube-join.py --enroll --instance <门户显示的完整UUID>`，将尖括号连同内容一起替换。不要将令牌放在命令行或共享脚本中。
 4. 核对门户显示的主机指纹与 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`，等待核验结束，点击 **确认启用**。看到已生效再接入下一台。取消只撤销 IAM 记录，已安装文件由节点管理员核查。失败时查 `journalctl -u cube-enroll` 和节点 `/root/lab/pre-cache/before.tgz`。
 5. 用 root 执行 `cat /etc/cube-node /etc/cube-node-uuid`，逐项核对短编号与完整 UUID。在节点检查 `systemctl is-active ssh sssd cube-agent cube-sessions.timer`。执行 `/usr/local/lib/cube-node/cloudflared --version` 确认目标程序可运行。分别验证原有账号、公钥、任务、统一账号、sudo。只授予节点 SSH 的普通用户应能登录但无完整 sudo。公网权限需另行授予，保留 2222 在回环地址。
 
