@@ -88,7 +88,7 @@ visudo -c
 getent -s files passwd user
 ```
 
-3. 超级管理员依次打开 **授权管理 → 应用管理 → 计算节点接入**，填写节点标题和真实 IP，按需填写完整的节点 UUID，留空由门户分配。登记并签发令牌。复制页面命令到该节点以 root 执行，按提示输入令牌。手动执行时用 `python3 /root/cube-join.py --enroll --instance <门户显示的完整UUID>`，将尖括号连同内容一起替换。不要将令牌放在命令行或共享脚本中。
+3. 超级管理员依次打开 **授权管理 → 应用管理 → 计算节点接入**，填写节点名称和自选内网完整域名，核对管理机解析出的唯一 IPv4。外网 SSH 可指定同一 Cloudflare 区域内的另一个域名，也可等开通时填写。按需填写完整的节点 UUID，留空由门户分配。登记并签发令牌。复制页面命令到该节点以 root 执行，按提示输入令牌。手动执行时用 `python3 /root/cube-join.py --enroll --instance <门户显示的完整UUID>`，将尖括号连同内容一起替换。不要将令牌放在命令行或共享脚本中。
 4. 核对门户显示的主机指纹与 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`，等待核验结束，点击 **确认启用**。看到已生效再接入下一台。取消只撤销 IAM 记录，已安装文件由节点管理员核查。失败时查 `journalctl -u cube-enroll` 和节点 `/root/lab/pre-cache/before.tgz`。
 5. 用 root 执行 `cat /etc/cube-node /etc/cube-node-uuid`，逐项核对短编号与完整 UUID。在节点检查 `systemctl is-active ssh sssd cube-agent cube-sessions.timer`。执行 `/usr/local/lib/cube-node/cloudflared --version` 确认目标程序可运行。分别验证原有账号、公钥、任务、统一账号、sudo。只授予节点 SSH 的普通用户应能登录但无完整 sudo。公网权限需另行授予，保留 2222 在回环地址。
 
@@ -101,7 +101,7 @@ getent -s files passwd user
 - 安装中断且已领取凭据时，在原节点重新运行 `python3 /root/cube-join.py`。如果门户重新签发了令牌，用上节的 `--enroll --instance` 命令。重新接入已脱离的原节点要求保留原客户端凭据和原 SSH 主机密钥。不要把凭据复制给替换机。
 - 从未记录 UUID 的早期版本升级时，先在 M 按 Portal 的升级流程导入在役节点并核对编号、地址和主机指纹。按第 2 节发布新版安装包，节点下载新版安装器，执行 `python3 /root/cube-join.py --adopt --instance <原记录完整UUID>`。它会验证管理端的登记记录、本机缓存与当前凭据，首次核验时会将既有绑定记录标记为本实例，并在本机保存原有 SSSD 覆盖用于比对，先确认其归属、完成未结束的关联操作。随后按在役维护流程同时升级 `nodeproof.py`、`replica.py`、`connections.py` 和 `bindings/node.py`。已接入 Usage 的节点还需按 Usage 指南核对历史编号与 UUID 映射。
 - 脱离和永久归档时，门户逐一通知已接入的 Usage，按台账实例和计算节点的两个 UUID 校验目标。脱离时暂停转发、锁定写入账号，原节点重新接入并启用后恢复。归档后旧记录保留，旧采集凭据不再恢复。每个 Usage 主机都应安装本版 Portal 的 Web 信任组件和 Usage 的 `scripts/node_lifecycle.py`。如操作未完成，核对主机可达性、实例凭据和 `applications.json` 的映射，修复后重试。
-- 替换或重装时先脱离并归档旧记录。永久归档或取消首次接入后可按原标题、IP 重新登记，使用新的 UUID、节点编号、DNS 标签和权限组。先更新新标签的内网解析。不要从旧实例复制 `/root/lab/pre-cache`、`/etc/cube-*`、`/var/lib/cube-*` 或台账数据。
+- 替换或重装时先脱离并归档旧记录。永久归档或取消首次接入后可按原标题、IP 重新登记，使用新的 UUID、节点编号和权限组。先更新新标签的内网解析。不要从旧实例复制 `/root/lab/pre-cache`、`/etc/cube-*`、`/var/lib/cube-*` 或台账数据。
 
 ## 在役节点变更
 
