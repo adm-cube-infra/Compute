@@ -633,6 +633,8 @@ def reconcile(check, jobs, close_external, watch):
 if __name__ == "__main__":
     if sys.argv[1] == "keys":
         from replica import read
+        if any(line.partition(":")[0] == sys.argv[2] for line in Path("/etc/passwd").read_text().splitlines()):
+            sys.exit(0)
         for key in read()["bundle"]["users"].get(sys.argv[2],{}).get("keys",[]):
             print(key)
     elif sys.argv[1] == "mark" and os.getenv("PAM_TYPE") == "open_session":

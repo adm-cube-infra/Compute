@@ -48,7 +48,12 @@ def render(bundle):
         for a in (s.split(":") for s in run("sss_override", "user-find").splitlines())
     }
     from nodeproof import verify_overrides
-    verify_overrides(Path("/var/lib/cube-bindings"), bundle["instance"], overrides, users)
+    bindings = Path("/var/lib/cube-bindings")
+    empty_shell = verify_overrides(bindings, bundle["instance"], overrides, users)
+    try:
+        pending = json.loads((bindings / "undo").read_text())
+    except FileNotFoundError:
+        pending = {}
     groups = dict(bundle["groups"])
     groups.update({"cube-compute": 31000, "cube-compute-admins": 31001, "sudo": 27})
     members = {k: [] for k in groups}
@@ -62,8 +67,15 @@ def render(bundle):
     }
     passwd = []
     for name, u in sorted(users.items()):
-        if name in names or not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}", name):
+        if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}", name):
             raise ValueError("local login collision " + name)
+        # files wins until the explicit bind parks the independent account.
+        # Never append the name to IAM groups, even when SSH is already granted.
+        if name in names or (
+            pending.get("rolling_back") and name == pending.get("name")
+            and pending.get("account") and pending["account"][0] == name
+        ):
+            continue
         override = overrides.get(name, [""] * 8)
         uid, gid = int(override[2] or u["uid"]), int(override[3] or u["gid"])
         home = override[5] or "/home/" + name
@@ -74,7 +86,8 @@ def render(bundle):
         ):
             raise ValueError("invalid UID or path " + name)
         occupied.add(uid)
-        passwd.append(f"{name}:*:{uid}:{gid}:{name}:{home}:/bin/bash")
+        shell = "" if name in empty_shell else override[6] or "/bin/bash"
+        passwd.append(f"{name}:*:{uid}:{gid}:{name}:{home}:{shell}")
         if gid not in local:
             groups["primary-" + name] = gid
             members["primary-" + name] = []
@@ -90,7 +103,7 @@ def render(bundle):
             members["cube-compute-admins"].append(name)
         if ("cube-sudo-m" if node == "m" else "cube-full-" + node) in u["groups"]:
             members["sudo"].append(name)
-    if len(set(groups.values())) != len(groups) or not passwd:
+    if len(set(groups.values())) != len(groups):
         raise ValueError("ambiguous NSS map")
     for name, gid in groups.items():
         if name != "sudo" and (name in local.values() or gid in local):
@@ -138,6 +151,9 @@ def synchronize(*, local=False):
             for i, line in enumerate(records):
                 name, _, number, *_ = line.split(":")
                 raw += f"0{i} {line}\n.{name} {line}\n={number} {line}\n"
+            # makedb needs at least one input row. No NSS lookup uses this key.
+            if not raw:
+                raw = "!empty empty\n"
             path = folder / (table + ".db")
             subprocess.run(
                 ["makedb", "--quiet", "-o", str(path), "-"],

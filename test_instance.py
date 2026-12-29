@@ -95,3 +95,27 @@ class NodeIdentity(unittest.TestCase):
             self.write(self.markers[1], str(uuid4()))
             with self.assertRaises(ValueError):
                 snapshot(node=self.node, instance=self.uid)
+
+    def test_local_collision_is_per_login_not_per_generation(self):
+        self.write("/etc/passwd", "aa:x:1001:1001::/home/aa:/bin/bash")
+        self.write("/etc/group", "aa:x:1001:\nzz:x:1010:")
+        proof = SimpleNamespace(fingerprint=lambda b: "", verify_overrides=lambda *a: set())
+        def user(uid):
+            return dict(uid=uid, gid=uid, active=True,
+                        groups=["cube-ssh-c3", "cube-full-c3", "cube-external-c3"])
+        bundle = dict(instance=self.uid, groups={"cube-external-c3": 33010},
+                      users={"aa": user(22001), "zz": user(22002)})
+        with patch("pathlib.Path", self.path), patch.object(sys, "path", sys.path.copy()), \
+                patch.dict(sys.modules, nodeproof=proof), \
+                patch("subprocess.check_output", return_value="zz@cube::1010:1010::/disk/home/zz:/bin/zsh:\n"):
+            render = runpy.run_path(REPLICA)["render"]
+            result = render(bundle)
+            self.assertEqual(result["passwd"], ["zz:*:1010:1010:zz:/disk/home/zz:/bin/zsh"])
+            self.assertIn("sudo:*:27:zz", result["group"])
+            self.assertNotIn("aa", "".join(result["group"]))
+            bundle["users"]["zz"]["active"] = False
+            self.assertIn("sudo:*:27:", render(bundle)["group"])
+            del bundle["users"]["zz"]
+            self.assertEqual(render(bundle)["passwd"], [])
+            bundle["users"]["aa"]["groups"].clear()
+            self.assertEqual(render(bundle)["passwd"], [])

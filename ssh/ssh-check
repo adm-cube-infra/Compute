@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """SSHD and sudo. Keep local passwd users independent of LDAP availability."""
 
-import pwd, os, re, subprocess, sys
+import json, pwd, os, re, subprocess, sys
 
 sys.path.insert(0, "/usr/local/lib/cube-node")
 from pathlib import Path
@@ -12,6 +12,16 @@ close_external = set()
 
 
 def check(user, keys=False, audit=False):
+    if not audit:
+        # Binding can briefly require an NSS entry before its final mapping.
+        try:
+            transaction = json.loads(Path("/var/lib/cube-bindings/undo").read_text())
+            if user == transaction["name"] or user in transaction["names"]:
+                return 10
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError):
+            return 11
     if any(x.partition(":")[0] == user for x in open("/etc/passwd")):
         return 0  # Local logins use sshd AllowGroups and the native PAM stack.
     if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", user):
@@ -24,6 +34,16 @@ def check(user, keys=False, audit=False):
         return 11
     if not entry:
         return 10
+    if not audit and os.environ.get("PAM_SERVICE") in ("sshd", "cube-external"):
+        # pam_mkhomedir must not replace a missing adopted home on the root disk.
+        from nodeproof import home_ok
+        try:
+            account = pwd.getpwnam(user)
+            record = Path("/var/lib/cube-bindings") / f"{account.pw_uid}.json"
+            if record.is_file() and not home_ok(account.pw_dir, account.pw_uid):
+                return 10
+        except (OSError, KeyError):
+            return 11
     groups = entry["groups"]
 
     def member(name):
